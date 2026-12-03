@@ -8,7 +8,7 @@
 <meta property="og:title" content="pixoil.art — pixel art, painted in oil">
 <meta property="og:description" content="Turn any picture into pixel art painted with real oil brush strokes, right in your browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -23,6 +23,7 @@
   <section class="stage" id="stage">
     <div class="drop" id="drop">
       <canvas id="view" width="1" height="1"></canvas>
+      <img id="final" alt="" hidden>
       <div class="empty" id="empty">
         <p class="big" data-t="dropTitle">Drop a picture here</p>
         <p><span data-t="or">or</span> <label class="link"><span data-t="choose">choose a file</span><input type="file" id="file" accept="image/*" hidden></label><span data-t="paste">, paste one (Ctrl+V), or</span> <button class="link" id="sample" type="button" data-t="sample">try a sample</button></p>
@@ -53,8 +54,9 @@
     <button id="paint" class="primary" type="button" disabled>🖌 Paint</button>
     <div class="btns">
       <button id="dice" type="button" data-t="dice" data-t-title="diceTitle">🎲 Roll the dice</button>
-      <button id="save" type="button" disabled data-t="save">Download PNG</button>
+      <button id="save" type="button" disabled data-t="save" data-t-title="saveTitle">Download PNG</button>
     </div>
+    <div class="dl small"><button class="link" id="saveFlat" type="button" disabled data-t="saveFlat">PNG without relief light</button> · <button class="link" id="openFull" type="button" disabled data-t="openFull">open full size</button></div>
 
     <details class="more">
       <summary data-t="more">More settings</summary>
@@ -65,10 +67,10 @@
       <p class="small"><span data-t="canvasHint">A smaller canvas paints faster.</span> <span data-t="seed">Seed:</span> <code id="seedOut">—</code></p>
     </details>
 
-    <p class="small about" data-t-html="about">Painted by the <a href="https://github.com/neokrasav4ik/aibrush">aibrush</a> oil-painting engine, running right in your browser. The first visit downloads about 45 MB; after that it loads from cache. Open source on <a href="https://github.com/neokrasav4ik/pixoil.art">GitHub</a> (AGPL-3.0).</p>
+    <p class="small about" data-t-html="about">Painted by the <a href="https://github.com/neokrasav4ik/aibrush">aibrush</a> oil-painting engine, running right in your browser. The first visit downloads about 35 MB; after that it loads from cache. Open source on <a href="https://github.com/neokrasav4ik/pixoil.art">GitHub</a> (AGPL-3.0).</p>
   </aside>
 </main>
 
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

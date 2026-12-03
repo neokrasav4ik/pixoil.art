@@ -30,8 +30,8 @@ def _разложить(N):
     инфо, png = К.разложить('/tmp/вход', N)
     return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png)])
 def _писать(t, сид, сторона, каждые):
-    инфо, png = К.писать(t, сид, _кадр, каждые=каждые, сторона=сторона)
-    return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png)])
+    инфо, png, плоско = К.писать(t, сид, _кадр, каждые=каждые, сторона=сторона)
+    return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png), to_js(плоско)])
 `);
   шлю({ type: 'ready' });
 }
@@ -54,9 +54,10 @@ self.onmessage = async (ev) => {
     }
     if (!m.paint) return;
     шлю({ type: 'stage', stage: 'paint', job: m.job });
-    const [итог, png] = py.globals.get('_писать')(m.t, m.seed, m.side, m.every || 25);
+    const [итог, png, плоско] = py.globals.get('_писать')(m.t, m.seed, m.side, m.every || 10);
     const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
-    шлю({ type: 'done', job: m.job, info: итог, png: b }, [b]);
+    const b2 = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
+    шлю({ type: 'done', job: m.job, info: итог, png: b, flat: b2 }, [b, b2]);
   } catch (e) {
     шлю({ type: 'error', where: 'run', job: m.job, message: String(e && e.message || e) });
   }

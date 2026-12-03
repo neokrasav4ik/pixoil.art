@@ -5,6 +5,7 @@ import os, sys, io, json, time, shutil
 
 ТУТ = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault('KIST_CORES', '1')
+os.environ.setdefault('KIST_HINTS', '0')       # подсказки движка на сайте не нужны (и дешевле)
 os.environ.setdefault('AIBRUSH', next((п for п in (os.path.join(ТУТ, 'aibrush', 'движок'), os.path.join(ТУТ, '..', 'aibrush', 'движок')) if os.path.isdir(п)), ''))
 for п in (os.path.join(ТУТ, 'раскладка'), os.path.join(ТУТ, 'письмо'), os.environ['AIBRUSH']):
     if п not in sys.path: sys.path.insert(0, п)
@@ -44,29 +45,53 @@ def разложить(путь, N='авто'):
                 красок=len(р['палитра']), сек=round(time.time() - t, 2)), _png(схема)
 
 
-def писать(t, сид=1, кадр=None, каждые=10, кадр_px=900, сторона=1280, не_чаще=1.0):
+_LUT = None
+def _в_srgb8(lin):
+    """линейный свет 0..1 → sRGB uint8 таблицей (быстрее из_линейного; расхождение не больше 1 уровня)."""
+    global _LUT
+    if _LUT is None:
+        from кисть.краска import из_линейного
+        _LUT = (np.clip(из_линейного(np.linspace(0, 1, 65536)), 0, 1) * 255 + 0.5).astype(np.uint8)
+    return _LUT[(np.clip(lin, 0, 1) * 65535 + 0.5).astype(np.uint16)]
+
+
+def писать(t, сид=1, кадр=None, каждые=10, кадр_px=900, сторона=1280, не_чаще=1.0, поверхность='полуматовое'):
     """Пишет последнюю раскладку письмом смены «Художник 4» (письмо4.написать).
-    кадр(png_bytes, мазок, всего_примерно) зовётся по ходу раз в `каждые` мазков. Ответ: (сведения, PNG итога)."""
+    кадр(png_bytes, мазок, всего_примерно) зовётся по ходу не чаще раза в `не_чаще` с (проверка раз в `каждые` мазков).
+    Ответ: (сведения, PNG итога со светом рельефа, PNG итога без света)."""
     import раскладка, письмо4, contextlib
     if _р is None: raise RuntimeError('сначала разложить')
     кат = os.path.join(РАБ, 'сетка')
     shutil.rmtree(кат, ignore_errors=True)
     раскладка.сохранить(_р, кат)
 
+    холсты = []
+    Исходный = письмо4.Холст
+    class Холст(Исходный):                       # запомнить холст письма: нужен вид без света и дешёвые кадры
+        def __init__(self, *a, **kw):
+            super().__init__(*a, **kw); холсты.append(self)
+
     было = [0.0]
     def кадр_(номер, всего, взять):
         if кадр is None or time.time() - было[0] < не_чаще: return
-        rgb = взять(); k = max(1, int(np.ceil(max(rgb.shape[:2]) / кадр_px)))
-        кадр(_png(rgb[::k, ::k]), int(номер), int(всего))
+        х = холсты[-1]
+        k = max(1, int(np.ceil(max(х.ширина, х.высота) / кадр_px)))
+        кадр(_png(_в_srgb8(х.картинка(свет=False)[::k, ::k])), int(номер), int(всего))
         было[0] = time.time()          # отсчёт после показа: дорогой кадр не съедает письмо
 
     t0 = time.time()
-    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):     # движок печатает «подсказки» — на сайте не нужны
-        картинка, итог = письмо4.написать(кат, t=float(t), сид=int(сид), кадр=кадр_ if кадр else None, каждые=int(каждые), сторона=int(сторона))
+    письмо4.Холст = Холст
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            картинка, итог = письмо4.написать(кат, t=float(t), сид=int(сид), кадр=кадр_ if кадр else None, каждые=int(каждые),
+                                               сторона=int(сторона), поверхность=поверхность)
+    finally:
+        письмо4.Холст = Исходный
     png = _png(картинка)
+    без_света = _png(_в_srgb8(холсты[-1].картинка(свет=False)))
     итог = {k: v for k, v in итог.items() if k != 'приёмы'}
     итог['всего_с'] = round(time.time() - t0, 1)
-    return json.loads(json.dumps(итог, ensure_ascii=False, default=str)), png
+    return json.loads(json.dumps(итог, ensure_ascii=False, default=str)), png, без_света
 
 
 if __name__ == '__main__':
@@ -76,5 +101,5 @@ if __name__ == '__main__':
     os.makedirs('проверка', exist_ok=True); open('проверка/схема.png', 'wb').write(схема)
     n = [0]
     def кадр(png, м, всего): n[0] += 1; open(f'проверка/кадр{n[0]:03d}.png', 'wb').write(png); print('кадр', м, всего)
-    итог, png = писать(float(sys.argv[2]), int(sys.argv[4]) if len(sys.argv) > 4 else 1, кадр)
-    open('проверка/итог.png', 'wb').write(png); print(итог)
+    итог, png, плоско = писать(float(sys.argv[2]), int(sys.argv[4]) if len(sys.argv) > 4 else 1, кадр)
+    open('проверка/итог.png', 'wb').write(png); open('проверка/итог_без_света.png', 'wb').write(плоско); print(итог)
