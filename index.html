@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pixoil.art — пиксель-арт маслом</title>
+<meta name="description" content="Конвертер картинок в pixoil: пиксель-арт, написанный масляной краской. Всё считается в вашем браузере, картинка никуда не уходит.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true"></span><b>pixoil</b><span class="dot">.art</span></div>
+  <p class="tag">пиксель-арт, написанный маслом</p>
+</header>
+
+<main>
+  <section class="stage" id="stage">
+    <div class="drop" id="drop">
+      <canvas id="view" width="1" height="1" aria-label="холст"></canvas>
+      <div class="empty" id="empty">
+        <p class="big">Перетащите картинку сюда</p>
+        <p>или <label class="link">выберите файл<input type="file" id="file" accept="image/*" hidden></label>, вставьте из буфера (Ctrl+V), или <button class="link" id="sample" type="button">возьмите пример</button></p>
+        <p class="small">Картинка не покидает ваш браузер: всё считается у вас.</p>
+      </div>
+    </div>
+    <div class="status" id="status" aria-live="polite"></div>
+  </section>
+
+  <aside class="panel">
+    <div class="thumbs">
+      <figure><img id="src" alt=""><figcaption>исходник</figcaption></figure>
+      <figure><img id="scheme" alt=""><figcaption>сетка</figcaption></figure>
+    </div>
+
+    <label class="ctl">
+      <span class="row"><span>пиксель</span><output id="tOut">0.50</output><span>оил</span></span>
+      <input type="range" id="t" min="0" max="1" step="0.05" value="0.5">
+    </label>
+
+    <label class="ctl">
+      <span class="row"><span>клеток</span><output id="nOut">—</output><span></span></span>
+      <input type="range" id="n" min="16" max="96" step="4" value="40">
+    </label>
+
+    <div class="btns">
+      <button id="dice" type="button" title="тот же рисунок, другая рука">🎲 бросить кости</button>
+      <button id="save" type="button" disabled>скачать PNG</button>
+    </div>
+
+    <details class="more">
+      <summary>ещё</summary>
+      <label class="ctl small">
+        <span class="row"><span>холст, px</span><output id="sideOut">1280</output><span></span></span>
+        <input type="range" id="side" min="640" max="1600" step="160" value="1280">
+      </label>
+      <p class="small">Меньше холст — быстрее письмо. Сид: <code id="seedOut">—</code></p>
+    </details>
+
+    <p class="small about">Движок масляной живописи <a href="https://github.com/neokrasav4ik/pixoil.art">aibrush</a> работает прямо в браузере (Pyodide). Первый запуск скачивает ~45 МБ, дальше берётся из кэша. Исходники открыты: <a href="https://github.com/neokrasav4ik/pixoil.art">GitHub</a>, AGPL-3.0.</p>
+  </aside>
+</main>
+
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>
