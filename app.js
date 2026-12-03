@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '9';
+const V = '10';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
 const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g');
@@ -15,7 +15,7 @@ const st = {
 const TXT = {
   en: {
     tag: 'pixel art, painted in oil',
-    dropTitle: 'Drop a picture here', or: 'or', choose: 'choose a file', paste: ', paste one (Ctrl+V), or', sample: 'try a sample',
+    dropTitle: 'Drop a picture here', or: 'or', choose: 'choose a file', paste: ', paste one (Ctrl+V or right-click → Paste), or', sample: 'try a sample',
     private: 'Your picture never leaves your browser: everything is painted right on your device.',
     original: 'original', grid: 'pixel grid', style: 'Style', pixel: 'Pixel', oil: 'Oil',
     cells: 'Grid size', coarse: 'Coarse', fine: 'Fine',
@@ -45,7 +45,7 @@ const TXT = {
   },
   ru: {
     tag: 'пиксель-арт, написанный маслом',
-    dropTitle: 'Перетащите картинку сюда', or: 'или', choose: 'выберите файл', paste: ', вставьте из буфера (Ctrl+V) или', sample: 'возьмите пример',
+    dropTitle: 'Перетащите картинку сюда', or: 'или', choose: 'выберите файл', paste: ', вставьте из буфера (Ctrl+V или правой кнопкой → «Вставить») или', sample: 'возьмите пример',
     private: 'Картинка не покидает ваш браузер: всё пишется прямо на вашем устройстве.',
     original: 'исходник', grid: 'пиксельная сетка', style: 'Манера', pixel: 'Пиксель', oil: 'Масло',
     cells: 'Размер сетки', coarse: 'Крупно', fine: 'Мелко',
@@ -243,6 +243,7 @@ async function takeFile(file) {
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   st.image = await blob.arrayBuffer();
   st.imageId++; st.N = 'авто'; st.seed = newSeed();
+  st.sentImageTo = null;                    // новая картинка — воркеру надо отправить её байты, иначе он пишет старую
   st.name = (file.name || 'pixoil').replace(/\.[^.]+$/, '') || 'pixoil';
   showN();
   setImg($('src'), st.image); $('scheme').removeAttribute('src');
@@ -263,8 +264,28 @@ const drop = $('drop');
 drop.addEventListener('drop', (e) => takeFile(e.dataTransfer.files[0]));
 window.addEventListener('paste', (e) => {
   const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
-  if (it) takeFile(it.getAsFile());
+  if (it) { e.preventDefault(); takeFile(it.getAsFile()); }
+  else if (e.target === catcher) e.preventDefault();
+  hideCatcher();
 });
+// правая кнопка по полю — в меню браузера есть «Вставить»: меню «Вставить» браузер показывает только над
+// редактируемым полем, поэтому на нажатие правой кнопки подкладываем под курсор невидимый contenteditable;
+// меню строится уже над ним (Chrome и Firefox), а вставка приходит обычным событием paste выше.
+// Над готовой картинкой (<img>) не подкладываем — там остаётся родное меню «открыть / сохранить картинку».
+const catcher = document.createElement('div');
+catcher.contentEditable = 'true'; catcher.className = 'paste-catcher'; catcher.setAttribute('aria-hidden', 'true');
+document.body.appendChild(catcher);
+function hideCatcher() { catcher.style.display = 'none'; catcher.textContent = ''; }
+hideCatcher();
+drop.addEventListener('mousedown', (e) => {
+  if (e.button !== 2 || e.target.closest('img, a, button, label, input')) return;
+  catcher.style.left = (e.clientX - 12) + 'px'; catcher.style.top = (e.clientY - 12) + 'px';
+  catcher.style.display = 'block'; catcher.focus({ preventScroll: true });
+});
+catcher.addEventListener('input', () => { catcher.textContent = ''; });
+catcher.addEventListener('drop', (e) => { e.preventDefault(); hideCatcher(); takeFile(e.dataTransfer.files[0]); });
+document.addEventListener('mousedown', (e) => { if (e.target !== catcher) hideCatcher(); }, true);   // любой другой клик убирает поле
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideCatcher(); });
 // клик по пустому холсту — выбрать файл
 drop.addEventListener('click', (e) => { if (!st.image && e.target === drop) $('file').click(); });
 
