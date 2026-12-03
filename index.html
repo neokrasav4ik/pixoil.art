@@ -8,7 +8,7 @@
 <meta property="og:title" content="pixoil.art — pixel art, painted in oil">
 <meta property="og:description" content="Turn any picture into pixel art painted with real oil brush strokes, right in your browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header class="top">
@@ -50,6 +50,7 @@
       <input type="range" id="n" min="16" max="96" step="4" value="40">
     </label>
 
+    <button id="paint" class="primary" type="button" disabled>🖌 Paint</button>
     <div class="btns">
       <button id="dice" type="button" data-t="dice" data-t-title="diceTitle">🎲 Roll the dice</button>
       <button id="save" type="button" disabled data-t="save">Download PNG</button>
@@ -68,6 +69,6 @@
   </aside>
 </main>
 
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

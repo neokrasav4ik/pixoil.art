@@ -52,6 +52,7 @@ self.onmessage = async (ev) => {
       const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
       шлю({ type: 'layout', job: m.job, info: инфо, png: b }, [b]);
     }
+    if (!m.paint) return;
     шлю({ type: 'stage', stage: 'paint', job: m.job });
     const [итог, png] = py.globals.get('_писать')(m.t, m.seed, m.side, m.every || 25);
     const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);

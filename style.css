@@ -66,8 +66,9 @@ input[type=range] { width: 100%; accent-color: var(--acc); margin: 6px 0 0; }
 .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .btns button { padding: 10px 8px; border-radius: 8px; border: 1px solid var(--line); background: #ffffff0a; color: var(--ink); cursor: pointer; }
 .btns button:hover:not(:disabled) { background: #ffffff16; }
-#dice { background: var(--acc); border-color: var(--acc); color: #fff; }
-#dice:hover:not(:disabled) { filter: brightness(1.08); background: var(--acc); }
+.primary { width: 100%; padding: 13px 8px; font-size: 18px; border-radius: 8px; border: 1px solid var(--acc); background: var(--acc); color: #fff; cursor: pointer; }
+.primary:hover:not(:disabled) { filter: brightness(1.08); }
+.primary.stop { background: transparent; color: var(--acc); }
 button:disabled { opacity: .45; cursor: default; }
 
 .more summary { cursor: pointer; color: var(--mute); font-size: 14px; }
