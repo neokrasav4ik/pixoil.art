@@ -9,7 +9,7 @@ Everything runs **in your browser** (Python via [Pyodide](https://pyodide.org), 
 ## How to use
 1. Open https://pixoil.art and drop in a picture (or pick a file, paste with Ctrl+V, or press "пример" for a sample).
 2. The site lays the picture out on a grid and starts painting — you watch the painting happen stroke by stroke.
-3. Sliders: **пиксель ↔ оил** (pixel ↔ oil, *t*: from a strict grid to loose painting) and **клеток** (cells along the long side; defaults to the layout's suggestion). **🎲 бросить кости** (roll the dice) — same picture, a different hand (new seed). **скачать PNG** downloads the result.
+3. Sliders: **Stroke: by cells ↔ by form** (*t*: strokes keep to their cells, or follow the shapes across cell borders) and **клеток** (cells along the long side; defaults to the layout's suggestion). **🎲 Another seed** (Другой сид) — same picture, a different hand (new seed). **скачать PNG** downloads the result.
 
 The first visit downloads about 35 MB (Python, numpy, scipy, pillow, the engine); after that everything comes from the browser cache. Painting one picture takes 1–3 minutes.
 

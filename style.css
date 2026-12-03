@@ -60,7 +60,16 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; pa
 .thumbs img:not([src]) { visibility: hidden; }
 .thumbs figcaption { font-size: 12px; color: var(--mute); text-align: center; margin-top: 4px; }
 
-.ctl { display: block; }
+.ctl { display: block; position: relative; }
+/* «?» у ползунка: пояснение всплывает при наведении (или фокусе с клавиатуры / касании) */
+.tip { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 4px; border-radius: 50%;
+  border: 1px solid var(--mute); color: var(--mute); font-size: 11px; line-height: 1; cursor: help; vertical-align: 1px; }
+.tip:hover, .tip:focus { color: var(--ink); border-color: var(--ink); outline: none; }
+.tip::after { content: attr(data-tip); display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin-top: 2px;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg2); color: var(--ink);
+  font-size: 13px; line-height: 1.45; text-align: left; white-space: normal; box-shadow: 0 6px 24px rgba(0,0,0,.45); pointer-events: none; }
+.tip:hover::after, .tip:focus::after { display: block; }
+.ctl .name .tip::after { top: 1.7em; }
 .ctl .name { display: block; font-size: 15px; margin-bottom: 2px; }
 .ctl .row { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 14px; color: var(--mute); }
 .ctl .row > :last-child { text-align: right; }
@@ -77,7 +86,7 @@ button:disabled { opacity: .45; cursor: default; }
 
 .more summary { cursor: pointer; color: var(--mute); font-size: 14px; }
 .more[open] summary { margin-bottom: 8px; }
-.about { margin: 0; }
+.about { margin: 0; overflow-wrap: anywhere; line-height: 1.6; }
 code { font-size: 12px; }
 
 .reset { background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); padding: 4px 10px; cursor: pointer; font-size: 13px; }
