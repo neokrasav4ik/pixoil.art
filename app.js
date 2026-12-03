@@ -285,7 +285,20 @@ function download(buf, suffix) {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('save').addEventListener('click', () => download(st.lastPng, ''));
-$('saveFlat').addEventListener('click', () => download(st.lastFlat, '_flat'));
+// «без света» — не скачивать, а открыть в новой вкладке в полном размере.
+// blob: URL своего же сайта открывается в Chrome и Firefox (data: URL верхним окном заблокирован);
+// window.open вызываем прямо в обработчике клика, без noopener — иначе Chrome не отдаёт blob новой вкладке.
+// URL живёт, пока не сменится картинка, чтобы вкладку можно было обновить.
+let flatUrl = null, flatBuf = null;
+function openPng(buf) {
+  if (!buf) return;
+  if (flatBuf !== buf) {
+    if (flatUrl) URL.revokeObjectURL(flatUrl);
+    flatUrl = URL.createObjectURL(new Blob([buf], { type: 'image/png' })); flatBuf = buf;
+  }
+  if (!window.open(flatUrl, '_blank')) download(buf, '_flat');   // всплывающие окна запрещены — хотя бы скачать
+}
+$('saveFlat').addEventListener('click', () => openPng(st.lastFlat));
 document.querySelectorAll('.xp').forEach(b => b.addEventListener('click', () => {
   if (st.busy || st.painted !== st.worker) return;
   st.xk = +b.dataset.k; st.busy = true; st.job++; st.t0 = performance.now();
