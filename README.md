@@ -20,6 +20,7 @@ picture ─▶ layout (py/раскладка/) ─▶ grid plan: paints, 1–3 t
 ```
 - `index.html`, `app.js`, `style.css` — the page.
 - `worker.js` — Web Worker: loads Pyodide from `pyodide/`, unpacks `pack.zip`, calls `py/конвейер.py`.
+- `painter.js` — painter workers for big grids: the canvas is split into bands, each band is painted by its own worker (own Pyodide, same engine), neighbours swap border strips. The result is bit-for-bit the same as with one painter. The number of painters follows the device cores and memory (slider “Painters at once” in More settings).
 - `py/конвейер.py` — the glue: `разложить(path, N)` (layout) and `писать(t, seed, frame)` (paint) with live canvas frames.
 - `py/раскладка/` — lays a picture out on a grid (face detection: YuNet, MIT, in pure numpy).
 - `py/письмо/письмо4.py` — painting in "ribbons": a brush wider than a cell carries the paints of neighbouring cells.

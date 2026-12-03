@@ -36,8 +36,97 @@ def _экспорт(k):
 def _писать(t, сид, сторона, каждые):
     инфо, png, плоско = К.писать(t, сид, _кадр, каждые=каждые, сторона=сторона)
     return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png), to_js(плоско)])
+def _масло_ответ(w, r, данные): К.масло_ответ(w, r.to_py() if hasattr(r, 'to_py') else None, данные if isinstance(данные, str) else данные.to_bytes())
+def _масло_вид(w, a, b): К.масло_вид(w, a.to_bytes(), b.to_bytes())
+def _масло_итог(вышло):
+    инфо, png, плоско = К.масло_итог(вышло)
+    return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png), to_js(плоско)])
 `);
   шлю({ type: 'ready' });
+}
+
+// ---------- бригада маляров: письмо «масло» на нескольких ядрах ----------
+// Каждый маляр — воркер painter.js со своим Pyodide; план и расклад — здесь (конвейер.масло_*). Итог бит в бит тот же,
+// что у одного маляра: это тот же движок, просто полосы холста пишутся разом.
+const маляры = [];
+let ид = 0;
+function маляр(w) {
+  if (маляры[w]) return маляры[w];
+  const в = new Worker(new URL('./painter.js?v=' + V, import.meta.url), { type: 'module' });
+  const м = { в, ждут: new Map(), n: 0, на: null };
+  м.готов = new Promise((да, нет) => { м.да = да; м.нет = нет; });
+  в.onmessage = (ev) => {
+    const d = ev.data;
+    if (d.type === 'ready') м.да();
+    else if (d.type === 'error') { const e = new Error(d.message); м.нет(e); for (const [, p] of м.ждут) p.нет(e); м.ждут.clear(); if (м.беда) м.беда(e); }
+    else if (d.type === 'tile' || d.type === 'prog') { м.n = d.n; if (м.на) м.на(d); }
+    else if (м.ждут.has(d.id)) { const p = м.ждут.get(d.id); м.ждут.delete(d.id); p.да(d); }
+  };
+  в.onerror = (e) => { const err = new Error('маляр ' + w + ': ' + String(e.message || e)); м.нет(err); for (const [, p] of м.ждут) p.нет(err); м.ждут.clear(); };
+  м.спросить = (сообщение, передать) => new Promise((да, нет) => { const id = ++ид; м.ждут.set(id, { да, нет }); в.postMessage({ ...сообщение, id }, передать || []); });
+  маляры[w] = м;
+  return м;
+}
+
+async function писать_маслом(m, K, сторона_) {
+  const К = py.globals.get('К');
+  const нач = JSON.parse(К.масло_начать(m.t, m.seed, сторона_, K));
+  if (нач.K < 2) return null;                                  // холст в одну зону — пишет один маляр здесь
+  K = нач.K;
+  const бр = []; for (let w = 0; w < K; w++) бр.push(маляр(w));       // воркеры грузятся, пока здесь считается план
+  let всего = 0, был = 0;
+  const счёт = () => бр.reduce((s, м) => s + м.n, 0);
+  for (const м of бр) {
+    м.n = 0;
+    м.на = (d) => {
+      if (d.type === 'tile') шлю({ type: 'tile', job: m.job, rgba: d.rgba, tw: d.tw, th: d.th, at: d.at, n: счёт(), total: всего }, [d.rgba]);
+      else if (performance.now() - был > 500) { был = performance.now(); шлю({ type: 'prog', job: m.job, n: счёт(), total: всего }); }
+    };
+  }
+  let шаг = JSON.parse(К.масло_шаг());                         // первая пачка: подмалёвок и живопись
+  всего = Math.round(шаг['мазков'] * 1.4) + 30;
+  await Promise.all(бр.map(м => м.готов));
+  const { 'полосы': полосы, 'окна': окна } = JSON.parse(К.масло_полосы());
+  const каналы = []; for (let j = 0; j < K - 1; j++) каналы.push(new MessageChannel());
+  const кадр_шаг = Math.max(1, Math.ceil(Math.max(нач.шапка.W, нач.шапка.H) / 900));
+  await Promise.all(бр.map((м, w) => {
+    const порты = [];
+    if (w > 0) порты.push([w - 1, каналы[w - 1].port2]);
+    if (w < K - 1) порты.push([w + 1, каналы[w].port1]);
+    return м.спросить({ cmd: 'init', w, head: JSON.stringify({ ...нач.шапка, 'окно': окна[w] }), band: полосы[w], frameStep: кадр_шаг, ports: порты }, порты.map(p => p[1]));
+  }));
+  const пустить = (сц, кисти) => Promise.all(бр.map((м, w) => (сц[w] && сц[w].length) ? м.спросить({ cmd: 'run', steps: сц[w], brushes: кисти }) : null));
+  for (;;) {
+    const кисти = JSON.stringify(шаг['кисти']);
+    if (шаг['сценарии']) await пустить(шаг['сценарии'], кисти);
+    if (шаг['запрос'] === 'клетки') {
+      const отв = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'cells', rect: шаг['прямоугольники'][w] })));
+      отв.forEach((d, w) => py.globals.get('_масло_ответ')(w, d.rect, new Uint8Array(d.buf)));
+    } else if (шаг['запрос'] === 'дыры') {
+      await пустить(шаг['обмен'], кисти);
+      const отв = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'holes', zones: шаг['зоны'][w], args: шаг['дыры'] })));
+      отв.forEach((d, w) => py.globals.get('_масло_ответ')(w, undefined, d.json));
+    }
+    if (шаг['конец']) break;
+    шаг = JSON.parse(К.масло_шаг());
+  }
+  await пустить(шаг['обмен'], null);
+  const виды = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'view', rect: шаг['полосы'][w], surface: 'полуматовое' })));
+  let вышло = 0;
+  виды.forEach((d, w) => { py.globals.get('_масло_вид')(w, new Uint8Array(d.lit), new Uint8Array(d.flat)); вышло += JSON.parse(d.info)['вышло'] || 0; });
+  for (const м of бр) м.на = null;
+  return py.globals.get('_масло_итог')(вышло);
+}
+
+// сколько маляров брать: по ядрам и памяти устройства (m.workers > 0 — сколько просил человек)
+function сколько_маляров(m) {
+  if (m.workers > 0) return Math.min(8, m.workers);
+  const ядер = m.cores || 2, память = m.mem || 0;
+  let K = Math.max(1, Math.min(8, ядер - 1));
+  if (ядер <= 2) K = 1;
+  if (память && память <= 4) K = Math.min(K, 2);
+  if (!память) K = Math.min(K, 4);                               // браузер памяти не говорит — осторожно
+  return K;
 }
 
 const готов = старт().catch(e => { шлю({ type: 'error', where: 'init', message: String(e && e.message || e) }); throw e; });
@@ -72,7 +161,17 @@ self.onmessage = async (ev) => {
     }
     if (!m.paint) return;
     шлю({ type: 'stage', stage: 'paint', job: m.job });
-    const [итог, png, плоско] = py.globals.get('_писать')(m.t, m.seed, сторона || m.side || 1280, m.every || 10);
+    const сторона_ = сторона || m.side || 1280;
+    let ответ = null; const K = сколько_маляров(m);
+    if (K > 1 && py.globals.get('К').режим_письма(сторона_) === 'масло') {
+      try { ответ = await писать_маслом(m, K, сторона_); }
+      catch (e) {
+        if (!/маляр/.test(String(e && e.message))) throw e;
+        шлю({ type: 'note', job: m.job, message: String(e && e.message || e) });      // маляры не поднялись — пишем одним, здесь
+        for (const м of маляры) if (м) м.в.terminate(); маляры.length = 0;
+      }
+    }
+    const [итог, png, плоско] = ответ || py.globals.get('_писать')(m.t, m.seed, сторона_, m.every || 10);
     const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
     const b2 = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
     шлю({ type: 'done', job: m.job, info: итог, png: b, flat: b2 }, [b, b2]);

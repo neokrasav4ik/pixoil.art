@@ -1,10 +1,11 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '12';
+const V = '13';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
 const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k');
 const sideVal = () => (+sideIn.value < 640 ? 0 : +sideIn.value);      // 0 — авто: холст подбирается по сетке
 function showSide(real) { $('sideOut').textContent = sideVal() ? sideVal() + ' px' : L('auto') + (real ? ' · ' + real + ' px' : ''); }
+function showW() { $('wOut').textContent = +$('w').value ? $('w').value : L('auto'); }
 function showK(real) { $('kOut').textContent = +kIn.value ? kIn.value : L('auto') + (real ? ' · ' + real : ''); }
 
 const st = {
@@ -35,6 +36,7 @@ const TXT = {
     saveFlat: 'PNG without relief light', export: 'Paint the same strokes larger:',
     s_xprog: (k, s) => `Repainting at ×${k}: ${s} s (×2 takes about 5–10 min, ×3 about 15–20 min)`,
     s_xdone: (i, s) => `Large version ready: ${i.W} × ${i.H}, ${s} s`,
+    workers: 'Painters at once', tipWorkers: 'Big grids are painted by several workers side by side, one per CPU core; the picture is exactly the same. Leftmost is auto: picked by your device.',
     more: 'More settings', canvas: 'Canvas size', paints: 'Paints on the palette', seed: 'Seed:',
     about: ABOUT,
     s_pyodide: 'Starting Python in your browser…',
@@ -70,6 +72,7 @@ const TXT = {
     saveFlat: 'PNG без света рельефа', export: 'Переписать те же мазки крупнее:',
     s_xprog: (k, s) => `Переписываю в ×${k}: ${s} с (×2 — около 5–10 мин, ×3 — около 15–20 мин)`,
     s_xdone: (i, s) => `Большая версия готова: ${i.W} × ${i.H}, ${s} с`,
+    workers: 'Маляров сразу', tipWorkers: 'Большие сетки пишут несколько воркеров рядом, по одному на ядро процессора; картина выходит точно та же. Крайнее левое — авто: по устройству.',
     more: 'Ещё настройки', canvas: 'Размер холста', paints: 'Красок в палитре', seed: 'Сид:',
     about: ABOUT,
     s_pyodide: 'Запускаю Python в браузере…',
@@ -99,7 +102,7 @@ function applyLang() {
   document.querySelectorAll('[data-t-tip]').forEach(e => { e.dataset.tip = L(e.dataset.tTip); e.setAttribute('aria-label', L(e.dataset.tTip)); });
   document.querySelectorAll('[data-t-title]').forEach(e => { e.title = L(e.dataset.tTitle); });
   document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
-  showN(); showSide(st.sideReal); showK(st.kReal); setPainting(st.busy);
+  showN(); showSide(st.sideReal); showK(st.kReal); showW(); setPainting(st.busy);
   if (lastStatus) say(...lastStatus);
 }
 document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => {
@@ -165,6 +168,13 @@ function onMsg(w, m) {
       showPng(m.png);
       say('s_frame', [m.n, secs()], m.n / Math.max(m.total, m.n * 1.1));
       break;
+    case 'tile':                 // несколько маляров: кадр полосы холста от одного из них
+      showTile(m);
+    // fallthrough
+    case 'prog':
+      st.total = m.total;
+      say('s_frame', [m.n, secs()], m.n / Math.max(m.total, m.n * 1.1));
+      break;
     case 'done': {
       st.busy = false; setPainting(false);
       showPng(m.png);
@@ -219,6 +229,14 @@ async function showPng(buf, pixel) {
   ctx.drawImage(bmp, 0, 0, view.width, view.height);
   bmp.close();
 }
+async function showTile(m) {
+  const my = showing;
+  const bmp = await createImageBitmap(new ImageData(new Uint8ClampedArray(m.rgba), m.tw, m.th));
+  if (my !== showing || !st.busy) { bmp.close(); return; }
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bmp, m.at[0], m.at[1], m.at[2] - m.at[0], m.at[3] - m.at[1]);
+  bmp.close();
+}
 // готовая картинка — настоящий <img>: правой кнопкой «открыть в новой вкладке» / «сохранить как» в полном размере
 function showFinal(buf) {
   const img = $('final');
@@ -241,7 +259,8 @@ function run(paint) {
   setPainting(st.busy);
   if (paint) { st.paintedImage = st.imageId; $('save').disabled = $('saveFlat').disabled = true; $('seedOut').textContent = st.seed; }
   hideFinal(); setExport(false);
-  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10 };
+  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
+    cores: navigator.hardwareConcurrency || 2, mem: navigator.deviceMemory || 0, workers: +$('w').value };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
   st.worker.postMessage(msg);
   if (!st.ready) say('s_wait');
@@ -320,6 +339,7 @@ sideIn.addEventListener('input', () => showSide());
 sideIn.addEventListener('change', again);
 kIn.addEventListener('input', () => showK());
 kIn.addEventListener('change', again);
+$('w').addEventListener('input', () => showW());
 $('dice').addEventListener('click', () => { st.seed = newSeed(); run(true); });
 $('paint').addEventListener('click', () => { if (st.busy) { stop(); st.paintedImage = null; } else run(true); });
 function download(buf, suffix) {
@@ -360,7 +380,7 @@ $('reset').addEventListener('click', () => {
   st.lastPng = st.lastFlat = null; st.painted = null;
   tIn.value = 0.5; $('tOut').textContent = '0.50';
   gIn.value = 0.5; $('gOut').textContent = '0.50'; st.smartOn = true;
-  sideIn.value = 480; showSide(); kIn.value = 0; showK(); $('seedOut').textContent = '—';
+  sideIn.value = 480; showSide(); kIn.value = 0; showK(); $('w').value = 0; showW(); $('seedOut').textContent = '—';
   hideFinal(); setExport(false); setPainting(false);
   ['src', 'scheme', 'final'].forEach(id => { const i = $(id); if (i.src) URL.revokeObjectURL(i.src); i.removeAttribute('src'); });
   $('save').disabled = $('saveFlat').disabled = true;
