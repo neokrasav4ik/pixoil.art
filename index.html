@@ -8,7 +8,7 @@
 <meta property="og:title" content="pixoil.art — pixel art, painted in oil">
 <meta property="og:description" content="Turn any picture into pixel art painted with real oil brush strokes, right in your browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header class="top">
@@ -57,6 +57,7 @@
       <button id="save" type="button" disabled data-t="save" data-t-title="saveTitle">Download PNG</button>
     </div>
     <div class="dl small"><button class="link" id="saveFlat" type="button" disabled data-t="saveFlat">PNG without relief light</button> · <button class="link" id="openFull" type="button" disabled data-t="openFull">open full size</button></div>
+    <div class="dl small"><span data-t="export">Paint the same strokes larger:</span> <button class="link xp" data-k="2" type="button" disabled>×2</button> · <button class="link xp" data-k="3" type="button" disabled>×3</button></div>
 
     <details class="more">
       <summary data-t="more">More settings</summary>
@@ -71,6 +72,6 @@
   </aside>
 </main>
 
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

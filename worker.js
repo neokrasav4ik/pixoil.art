@@ -15,6 +15,7 @@ async function старт() {
   ]);
   шлю({ type: 'stage', stage: 'engine' });
   py.unpackArchive(new Uint8Array(пакет), 'zip', { extractDir: '/pix' });
+  py.globals.set('_ход_js', (доля, n) => шлю({ type: 'xprog', frac: доля, n }));
   py.globals.set('_кадр_js', (png, n, всего) => {
     const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
     шлю({ type: 'frame', png: b, n, total: всего }, [b]);
@@ -29,6 +30,9 @@ def _кадр(png, n, всего): _кадр_js(to_js(png), n, всего)
 def _разложить(N):
     инфо, png = К.разложить('/tmp/вход', N)
     return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png)])
+def _экспорт(k):
+    инфо, png, плоско = К.экспорт(k, lambda доля, n: _ход_js(доля, n))
+    return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png), to_js(плоско)])
 def _писать(t, сид, сторона, каждые):
     инфо, png, плоско = К.писать(t, сид, _кадр, каждые=каждые, сторона=сторона)
     return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png), to_js(плоско)])
@@ -40,6 +44,18 @@ const готов = старт().catch(e => { шлю({ type: 'error', where: 'ini
 
 self.onmessage = async (ev) => {
   const m = ev.data;
+  if (m.cmd === 'export') {
+    try {
+      await готов;
+      const [итог, png, плоско] = py.globals.get('_экспорт')(m.k);
+      const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
+      const b2 = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
+      шлю({ type: 'xdone', job: m.job, info: итог, png: b, flat: b2 }, [b, b2]);
+    } catch (e) {
+      шлю({ type: 'error', where: 'export', job: m.job, message: String(e && e.message || e) });
+    }
+    return;
+  }
   if (m.cmd !== 'run') return;
   try {
     await готов;

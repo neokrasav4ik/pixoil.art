@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '4';
+const V = '5';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
 const tIn = $('t'), nIn = $('n'), sideIn = $('side');
@@ -20,7 +20,9 @@ const TXT = {
     original: 'original', grid: 'pixel grid', style: 'Style', pixel: 'Pixel', oil: 'Oil',
     cells: 'Grid size', coarse: 'Coarse', fine: 'Fine',
     dice: '🎲 Roll the dice', diceTitle: 'Paint again with a different hand (new random seed)', save: 'Download PNG', saveTitle: 'With relief light: the paint ridges catch the light',
-    saveFlat: 'PNG without relief light', openFull: 'open full size',
+    saveFlat: 'PNG without relief light', openFull: 'open full size', export: 'Paint the same strokes larger:',
+    s_xprog: (k, s) => `Repainting at ×${k}: ${s} s (×2 takes about 5–10 min, ×3 about 15–20 min)`,
+    s_xdone: (i, s) => `Large version ready: ${i.W} × ${i.H}, ${s} s`,
     more: 'More settings', canvas: 'Canvas size', canvasHint: 'A smaller canvas paints faster.', seed: 'Seed:',
     about: 'Painted by the <a href="https://github.com/neokrasav4ik/aibrush">aibrush</a> oil-painting engine, running right in your browser. The first visit downloads about 35 MB; after that it loads from cache. Open source on <a href="https://github.com/neokrasav4ik/pixoil.art">GitHub</a> (AGPL-3.0).',
     s_pyodide: 'Starting Python in your browser…',
@@ -45,7 +47,9 @@ const TXT = {
     original: 'исходник', grid: 'пиксельная сетка', style: 'Манера', pixel: 'Пиксель', oil: 'Масло',
     cells: 'Размер сетки', coarse: 'Крупно', fine: 'Мелко',
     dice: '🎲 Бросить кости', diceTitle: 'Написать заново другой рукой (новый случайный сид)', save: 'Скачать PNG', saveTitle: 'Со светом рельефа: валики краски ловят свет',
-    saveFlat: 'PNG без света рельефа', openFull: 'открыть в полном размере',
+    saveFlat: 'PNG без света рельефа', openFull: 'открыть в полном размере', export: 'Переписать те же мазки крупнее:',
+    s_xprog: (k, s) => `Переписываю в ×${k}: ${s} с (×2 — около 5–10 мин, ×3 — около 15–20 мин)`,
+    s_xdone: (i, s) => `Большая версия готова: ${i.W} × ${i.H}, ${s} с`,
     more: 'Ещё настройки', canvas: 'Размер холста', canvasHint: 'Чем меньше холст, тем быстрее письмо.', seed: 'Сид:',
     about: 'Пишет движок масляной живописи <a href="https://github.com/neokrasav4ik/aibrush">aibrush</a> прямо в вашем браузере. Первый заход скачивает около 35 МБ, дальше всё берётся из кэша. Открытый код на <a href="https://github.com/neokrasav4ik/pixoil.art">GitHub</a> (AGPL-3.0).',
     s_pyodide: 'Запускаю Python в браузере…',
@@ -147,6 +151,18 @@ function onMsg(w, m) {
       $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = false;
       const i = m.info;
       say('s_done', [i['мазков'], secs(), { W: i.W, H: i.H }]);
+      st.painted = st.worker; setExport(true);
+      break;
+    }
+    case 'xprog':
+      say('s_xprog', [st.xk, secs()], m.frac);
+      break;
+    case 'xdone': {
+      st.busy = false; setPainting(false);
+      st.lastPng = m.png; st.lastFlat = m.flat; showFinal(m.png);
+      $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = false;
+      say('s_xdone', [m.info, secs()]);
+      setExport(true);
       break;
     }
     case 'error':
@@ -162,6 +178,7 @@ function setPainting(on) {
   $('paint').classList.toggle('stop', on);
   $('paint').disabled = !st.image;
 }
+function setExport(on) { document.querySelectorAll('.xp').forEach(b => { b.disabled = !on || st.painted !== st.worker; }); }
 function stop() {
   makeWorker(); st.busy = false; st.job++; setPainting(false);
   say('s_stopped');
@@ -201,7 +218,7 @@ function run(paint) {
   st.busy = !!paint; st.job++; st.t0 = performance.now();
   setPainting(st.busy);
   if (paint) { $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = true; $('seedOut').textContent = st.seed; }
-  hideFinal();
+  hideFinal(); setExport(false);
   const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, t: +tIn.value, seed: st.seed, side: +sideIn.value, every: 10 };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
   st.worker.postMessage(msg);
@@ -261,6 +278,14 @@ function download(buf, suffix) {
 }
 $('save').addEventListener('click', () => download(st.lastPng, ''));
 $('saveFlat').addEventListener('click', () => download(st.lastFlat, '_flat'));
+document.querySelectorAll('.xp').forEach(b => b.addEventListener('click', () => {
+  if (st.busy || st.painted !== st.worker) return;
+  st.xk = +b.dataset.k; st.busy = true; st.job++; st.t0 = performance.now();
+  setPainting(true); setExport(false);
+  $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = true;
+  say('s_xprog', [st.xk, 0], 0);
+  st.worker.postMessage({ cmd: 'export', job: st.job, k: st.xk });
+}));
 $('openFull').addEventListener('click', () => { if ($('final').src) window.open($('final').src, '_blank'); });
 
 applyLang();
