@@ -1,8 +1,8 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '13';
+const V = '14';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
-const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k');
+const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k'), pIn = $('p');
 const sideVal = () => (+sideIn.value < 640 ? 0 : +sideIn.value);      // 0 — авто: холст подбирается по сетке
 function showSide(real) { $('sideOut').textContent = sideVal() ? sideVal() + ' px' : L('auto') + (real ? ' · ' + real + ' px' : ''); }
 function showW() { $('wOut').textContent = +$('w').value ? $('w').value : L('auto'); }
@@ -25,6 +25,8 @@ const TXT = {
     original: 'original', grid: 'pixel grid', style: 'Stroke', pixel: 'By cells', oil: 'By form',
     cells: 'Grid size', coarse: 'Coarse', fine: 'Fine',
     smart: 'Smart cells', even: 'Even grid', bold: 'Bold',
+    impasto: 'Paint', smooth: 'Smooth', thick: 'Impasto',
+    tipImpasto: 'How thick the paint is. Left: thin, fluid paint, the brush marks close up into a smooth surface. Right: thick paint laid on heavily, with bristle ridges, raised edges and blobs where the brush stops. It changes only the painting, not the grid.',
     tipStyle: 'How the brush treats the grid. Left: strokes stay inside their cells and the pixel grid shows. Right: strokes get longer and looser, follow the shapes and cross cell borders. It changes only the painting, not the grid.',
     tipCells: 'How many cells fit along the long side of the picture. Fewer: big cells, a bolder and more general picture. More: small cells, more detail, slower painting. "suggested" is the value picked for this picture.',
     tipSmart: 'Merges similar neighbouring cells into bigger ones: flat areas get big strokes, details keep small brushes. Further right merges more boldly. 0 turns it off: an even grid.',
@@ -61,6 +63,8 @@ const TXT = {
     original: 'исходник', grid: 'пиксельная сетка', style: 'Мазок', pixel: 'По клеткам', oil: 'По форме',
     cells: 'Размер сетки', coarse: 'Крупно', fine: 'Мелко',
     smart: 'Умные клетки', even: 'Ровная сетка', bold: 'Крупнее',
+    impasto: 'Краска', smooth: 'Гладко', thick: 'Пастозно',
+    tipImpasto: 'Насколько густо лежит краска. Влево: жидкая краска тонким слоем, следы ворса смыкаются в гладкую поверхность. Вправо: густая краска толстым слоем, гребни от ворса, валик по краю мазка и наплыв там, где кисть остановилась. Меняет только письмо, сетку не меняет.',
     tipStyle: 'Как кисть обходится с сеткой. Влево: мазки держатся своих клеток, видна пиксельная сетка. Вправо: мазки длиннее и свободнее, идут по форме и переходят границы клеток. Меняет только письмо, сетку не меняет.',
     tipCells: 'Сколько клеток укладывается по длинной стороне картинки. Меньше: крупные клетки, картина обобщённее. Больше: мелкие клетки, больше деталей, письмо дольше. «совет» — значение, подобранное под эту картинку.',
     tipSmart: 'Сливает похожие соседние клетки в крупные: ровным местам — крупные мазки, деталям — мелкие кисти. Чем правее, тем смелее слияние. 0 — выключено, ровная сетка.',
@@ -259,7 +263,7 @@ function run(paint) {
   setPainting(st.busy);
   if (paint) { st.paintedImage = st.imageId; $('save').disabled = $('saveFlat').disabled = true; $('seedOut').textContent = st.seed; }
   hideFinal(); setExport(false);
-  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
+  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, p: +pIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
     cores: navigator.hardwareConcurrency || 2, mem: navigator.deviceMemory || 0, workers: +$('w').value };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
   st.worker.postMessage(msg);
@@ -331,6 +335,8 @@ drop.addEventListener('click', (e) => { if (!st.image && e.target === drop) $('f
 const again = () => run(st.paintedImage === st.imageId);
 tIn.addEventListener('input', () => { $('tOut').textContent = (+tIn.value).toFixed(2); });
 tIn.addEventListener('change', () => { if (st.paintedImage === st.imageId) run(true); });
+pIn.addEventListener('input', () => { $('pOut').textContent = (+pIn.value).toFixed(2); });
+pIn.addEventListener('change', () => { if (st.paintedImage === st.imageId) run(true); });
 nIn.addEventListener('input', () => { $('nOut').textContent = L('cellsVal', +nIn.value, +nIn.value === st.Nsug); });
 nIn.addEventListener('change', () => { st.N = +nIn.value; again(); });
 gIn.addEventListener('input', () => { $('gOut').textContent = (+gIn.value).toFixed(2); });
@@ -346,7 +352,7 @@ function download(buf, suffix) {
   if (!buf) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([buf], { type: 'image/png' }));
-  a.download = `${st.name}_pixoil_N${st.N}${+gIn.value > 0 ? '_g' + (+gIn.value).toFixed(2) : ''}_t${(+tIn.value).toFixed(2)}_${st.seed}${suffix}.png`;
+  a.download = `${st.name}_pixoil_N${st.N}${+gIn.value > 0 ? '_g' + (+gIn.value).toFixed(2) : ''}_t${(+tIn.value).toFixed(2)}_p${(+pIn.value).toFixed(2)}_${st.seed}${suffix}.png`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('save').addEventListener('click', () => download(st.lastPng, ''));
@@ -379,6 +385,7 @@ $('reset').addEventListener('click', () => {
   st.busy = false; st.job++; st.image = null; st.imageId++; st.N = 'авто'; st.Nsug = null; st.seed = newSeed();
   st.lastPng = st.lastFlat = null; st.painted = null;
   tIn.value = 0.5; $('tOut').textContent = '0.50';
+  pIn.value = 0.5; $('pOut').textContent = '0.50';
   gIn.value = 0.5; $('gOut').textContent = '0.50'; st.smartOn = true;
   sideIn.value = 480; showSide(); kIn.value = 0; showK(); $('w').value = 0; showW(); $('seedOut').textContent = '—';
   hideFinal(); setExport(false); setPainting(false);

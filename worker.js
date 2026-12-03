@@ -33,11 +33,14 @@ def _разложить(N, G, ид, красок, сторона):
 def _экспорт(k):
     инфо, png, плоско = К.экспорт(k, lambda доля, n: _ход_js(доля, n))
     return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png), to_js(плоско)])
-def _писать(t, сид, сторона, каждые):
-    инфо, png, плоско = К.писать(t, сид, _кадр, каждые=каждые, сторона=сторона)
+def _писать(t, сид, сторона, каждые, пастоз):
+    инфо, png, плоско = К.писать(t, сид, _кадр, каждые=каждые, сторона=сторона, пастоз=пастоз)
     return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png), to_js(плоско)])
 def _масло_ответ(w, r, данные): К.масло_ответ(w, r.to_py() if hasattr(r, 'to_py') else None, данные if isinstance(данные, str) else данные.to_bytes())
 def _масло_вид(w, a, b): К.масло_вид(w, a.to_bytes(), b.to_bytes())
+def _масло_крупно(k, n, сек):
+    инфо, png, плоско = К.масло_крупно(k, n, сек)
+    return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png), to_js(плоско)])
 def _масло_итог(вышло):
     инфо, png, плоско = К.масло_итог(вышло)
     return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png), to_js(плоско)])
@@ -50,6 +53,7 @@ def _масло_итог(вышло):
 // что у одного маляра: это тот же движок, просто полосы холста пишутся разом.
 const маляры = [];
 let ид = 0;
+let запись = null;          // последнее письмо бригадой: шапка, окна, полосы и все сценарии — по ним экспорт крупнее
 function маляр(w) {
   if (маляры[w]) return маляры[w];
   const в = new Worker(new URL('./painter.js?v=' + V, import.meta.url), { type: 'module' });
@@ -68,9 +72,33 @@ function маляр(w) {
   return м;
 }
 
+// экспорт крупнее: те же маляры переигрывают те же сценарии на холстах в k раз больше (мазки те же, фактура настоящая);
+// память делится между малярами — каждый держит только свою полосу
+async function крупно_маслом(m) {
+  const з = запись, k = m.k, K = з.K, t0 = performance.now();
+  const бр = []; for (let w = 0; w < K; w++) бр.push(маляр(w));
+  for (const м of бр) { м.n = 0; м.на = () => шлю({ type: 'xprog', frac: Math.min(0.99, бр.reduce((s, q) => s + q.n, 0) / Math.max(1, з['мазков'])), n: бр.reduce((s, q) => s + q.n, 0) }); }
+  const каналы = []; for (let j = 0; j < K - 1; j++) каналы.push(new MessageChannel());
+  await Promise.all(бр.map((м, w) => {
+    const порты = [];
+    if (w > 0) порты.push([w - 1, каналы[w - 1].port2]);
+    if (w < K - 1) порты.push([w + 1, каналы[w].port1]);
+    return м.спросить({ cmd: 'init', w, head: JSON.stringify({ ...з['шапка'], 'окно': з.окна[w], 'масштаб': k }), band: null, ports: порты }, порты.map(p => p[1]));
+  }));
+  const пустить = (сц, кисти) => Promise.all(бр.map((м, w) => (сц[w] && сц[w].length) ? м.спросить({ cmd: 'run', steps: сц[w], brushes: кисти }) : null));
+  for (const [сц, кисти] of з['пачки']) await пустить(сц, кисти);
+  await пустить(з['обмен'], null);
+  const виды = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'view', rect: з.полосы[w], surface: 'полуматовое' })));
+  виды.forEach((d, w) => py.globals.get('_масло_вид')(w, new Uint8Array(d.lit), new Uint8Array(d.flat)));
+  for (const м of бр) м.на = null;
+  // холсты крупного размера малярам больше не нужны — отпустить память
+  await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'init', w, head: JSON.stringify({ ...з['шапка'], 'окно': [0, 0, 8, 8] }), band: null, ports: [] })));
+  return py.globals.get('_масло_крупно')(k, з['мазков'], (performance.now() - t0) / 1000);
+}
+
 async function писать_маслом(m, K, сторона_) {
   const К = py.globals.get('К');
-  const нач = JSON.parse(К.масло_начать(m.t, m.seed, сторона_, K));
+  const нач = JSON.parse(К.масло_начать(m.t, m.seed, сторона_, K, m.p == null ? 0.5 : m.p));
   if (нач.K < 2) return null;                                  // холст в одну зону — пишет один маляр здесь
   K = нач.K;
   const бр = []; for (let w = 0; w < K; w++) бр.push(маляр(w));       // воркеры грузятся, пока здесь считается план
@@ -95,10 +123,11 @@ async function писать_маслом(m, K, сторона_) {
     if (w < K - 1) порты.push([w + 1, каналы[w].port1]);
     return м.спросить({ cmd: 'init', w, head: JSON.stringify({ ...нач.шапка, 'окно': окна[w] }), band: полосы[w], frameStep: кадр_шаг, ports: порты }, порты.map(p => p[1]));
   }));
+  запись = { 'шапка': нач.шапка, окна, полосы, K, 'пачки': [], 'мазков': 0 };
   const пустить = (сц, кисти) => Promise.all(бр.map((м, w) => (сц[w] && сц[w].length) ? м.спросить({ cmd: 'run', steps: сц[w], brushes: кисти }) : null));
   for (;;) {
     const кисти = JSON.stringify(шаг['кисти']);
-    if (шаг['сценарии']) await пустить(шаг['сценарии'], кисти);
+    if (шаг['сценарии']) { await пустить(шаг['сценарии'], кисти); запись['пачки'].push([шаг['сценарии'], кисти]); }
     if (шаг['запрос'] === 'клетки') {
       const отв = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'cells', rect: шаг['прямоугольники'][w] })));
       отв.forEach((d, w) => py.globals.get('_масло_ответ')(w, d.rect, new Uint8Array(d.buf)));
@@ -111,6 +140,7 @@ async function писать_маслом(m, K, сторона_) {
     шаг = JSON.parse(К.масло_шаг());
   }
   await пустить(шаг['обмен'], null);
+  запись['обмен'] = шаг['обмен']; запись['мазков'] = счёт();
   const виды = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'view', rect: шаг['полосы'][w], surface: 'полуматовое' })));
   let вышло = 0;
   виды.forEach((d, w) => { py.globals.get('_масло_вид')(w, new Uint8Array(d.lit), new Uint8Array(d.flat)); вышло += JSON.parse(d.info)['вышло'] || 0; });
@@ -136,7 +166,7 @@ self.onmessage = async (ev) => {
   if (m.cmd === 'export') {
     try {
       await готов;
-      const [итог, png, плоско] = py.globals.get('_экспорт')(m.k);
+      const [итог, png, плоско] = запись ? await крупно_маслом(m) : py.globals.get('_экспорт')(m.k);
       const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
       const b2 = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
       шлю({ type: 'xdone', job: m.job, info: итог, png: b, flat: b2 }, [b, b2]);
@@ -162,16 +192,17 @@ self.onmessage = async (ev) => {
     if (!m.paint) return;
     шлю({ type: 'stage', stage: 'paint', job: m.job });
     const сторона_ = сторона || m.side || 1280;
-    let ответ = null; const K = сколько_маляров(m);
+    let ответ = null; const K = сколько_маляров(m); запись = null;
     if (K > 1 && py.globals.get('К').режим_письма(сторона_) === 'масло') {
       try { ответ = await писать_маслом(m, K, сторона_); }
       catch (e) {
         if (!/маляр/.test(String(e && e.message))) throw e;
-        шлю({ type: 'note', job: m.job, message: String(e && e.message || e) });      // маляры не поднялись — пишем одним, здесь
+        шлю({ type: 'note', job: m.job, message: String(e && e.message || e) });
+        запись = null;      // маляры не поднялись — пишем одним, здесь
         for (const м of маляры) if (м) м.в.terminate(); маляры.length = 0;
       }
     }
-    const [итог, png, плоско] = ответ || py.globals.get('_писать')(m.t, m.seed, сторона_, m.every || 10);
+    const [итог, png, плоско] = ответ || py.globals.get('_писать')(m.t, m.seed, сторона_, m.every || 10, m.p == null ? 0.5 : m.p);
     const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
     const b2 = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
     шлю({ type: 'done', job: m.job, info: итог, png: b, flat: b2 }, [b, b2]);
