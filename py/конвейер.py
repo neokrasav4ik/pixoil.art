@@ -197,7 +197,7 @@ def масло_начать(t, сид=1, сторона=1280, K=2, пастоз=
     V = len(шапка['зоны']) - 1; K = max(1, min(int(K), V))
     if os.path.exists(ЖУРНАЛ): os.remove(ЖУРНАЛ)
     _масло = dict(п=п, шапка=шапка, г=п.писать(), K=K, гр=None, ответ=None, запрос=None, части={}, расклад=[], t0=time.time(), красок=len(rgb), вид={})
-    return json.dumps(dict(шапка=шапка, K=K, V=V), ensure_ascii=False)
+    return json.dumps(dict(шапка=шапка, K=K, V=V, всего=int(п.H * п.W * 0.65) + 30), ensure_ascii=False)
 
 
 def масло_шаг():
