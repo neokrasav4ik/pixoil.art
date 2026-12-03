@@ -1,8 +1,11 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '10';
+const V = '11';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
-const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g');
+const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k');
+const sideVal = () => (+sideIn.value < 640 ? 0 : +sideIn.value);      // 0 — авто: холст подбирается по сетке
+function showSide(real) { $('sideOut').textContent = sideVal() ? sideVal() + ' px' : L('auto') + (real ? ' · ' + real + ' px' : ''); }
+function showK(real) { $('kOut').textContent = +kIn.value ? kIn.value : L('auto') + (real ? ' · ' + real : ''); }
 
 const st = {
   worker: null, ready: false, busy: false, job: 0, sentImageTo: null,
@@ -14,7 +17,7 @@ const st = {
 // ---------- языки ----------
 const TXT = {
   en: {
-    tag: 'pixel art, painted in oil',
+    tag: 'any picture, painted in oil',
     dropTitle: 'Drop a picture here', or: 'or', choose: 'choose a file', paste: ', paste one (Ctrl+V or right-click → Paste), or', sample: 'try a sample',
     private: 'Your picture never leaves your browser: everything is painted right on your device.',
     original: 'original', grid: 'pixel grid', style: 'Style', pixel: 'Pixel', oil: 'Oil',
@@ -26,7 +29,7 @@ const TXT = {
     saveFlat: 'PNG without relief light', openFull: 'open full size', export: 'Paint the same strokes larger:',
     s_xprog: (k, s) => `Repainting at ×${k}: ${s} s (×2 takes about 5–10 min, ×3 about 15–20 min)`,
     s_xdone: (i, s) => `Large version ready: ${i.W} × ${i.H}, ${s} s`,
-    more: 'More settings', canvas: 'Canvas size', canvasHint: 'A smaller canvas paints faster.', seed: 'Seed:',
+    more: 'More settings', canvas: 'Canvas size', canvasHint: 'A smaller canvas paints faster; a bigger one needs more memory. Leftmost is auto.', paints: 'Paints on the palette', seed: 'Seed:',
     about: 'Painted by the <a href="https://github.com/neokrasav4ik/aibrush">aibrush</a> oil-painting engine, running right in your browser. The first visit downloads about 35 MB; after that it loads from cache. Open source on <a href="https://github.com/neokrasav4ik/pixoil.art">GitHub</a> (AGPL-3.0).',
     s_pyodide: 'Starting Python in your browser…',
     s_packages: 'Loading the paint engine (about 35 MB on the first visit)…',
@@ -44,7 +47,7 @@ const TXT = {
     cellsVal: (n, tip) => `${n} cells` + (tip ? ' · suggested' : ''), auto: 'auto',
   },
   ru: {
-    tag: 'пиксель-арт, написанный маслом',
+    tag: 'любая картинка, написанная маслом',
     dropTitle: 'Перетащите картинку сюда', or: 'или', choose: 'выберите файл', paste: ', вставьте из буфера (Ctrl+V или правой кнопкой → «Вставить») или', sample: 'возьмите пример',
     private: 'Картинка не покидает ваш браузер: всё пишется прямо на вашем устройстве.',
     original: 'исходник', grid: 'пиксельная сетка', style: 'Манера', pixel: 'Пиксель', oil: 'Масло',
@@ -56,7 +59,7 @@ const TXT = {
     saveFlat: 'PNG без света рельефа', openFull: 'открыть в полном размере', export: 'Переписать те же мазки крупнее:',
     s_xprog: (k, s) => `Переписываю в ×${k}: ${s} с (×2 — около 5–10 мин, ×3 — около 15–20 мин)`,
     s_xdone: (i, s) => `Большая версия готова: ${i.W} × ${i.H}, ${s} с`,
-    more: 'Ещё настройки', canvas: 'Размер холста', canvasHint: 'Чем меньше холст, тем быстрее письмо.', seed: 'Сид:',
+    more: 'Ещё настройки', canvas: 'Размер холста', canvasHint: 'Чем меньше холст, тем быстрее письмо; чем больше, тем больше памяти. Крайнее левое — авто.', paints: 'Красок в палитре', seed: 'Сид:',
     about: 'Пишет движок масляной живописи <a href="https://github.com/neokrasav4ik/aibrush">aibrush</a> прямо в вашем браузере. Первый заход скачивает около 35 МБ, дальше всё берётся из кэша. Открытый код на <a href="https://github.com/neokrasav4ik/pixoil.art">GitHub</a> (AGPL-3.0).',
     s_pyodide: 'Запускаю Python в браузере…',
     s_packages: 'Загружаю движок живописи (около 35 МБ при первом заходе)…',
@@ -84,7 +87,7 @@ function applyLang() {
   document.querySelectorAll('[data-t-html]').forEach(e => { e.innerHTML = L(e.dataset.tHtml); });
   document.querySelectorAll('[data-t-title]').forEach(e => { e.title = L(e.dataset.tTitle); });
   document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
-  showN(); setPainting(st.busy);
+  showN(); showSide(st.sideReal); showK(st.kReal); setPainting(st.busy);
   if (lastStatus) say(...lastStatus);
 }
 document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => {
@@ -137,7 +140,8 @@ function onMsg(w, m) {
     case 'layout': {
       const i = m.info;
       st.N = i.N; st.Nsug = i['N_совет']; nIn.value = i.N; showN();
-      const кл = Math.max(8, Math.round(+sideIn.value / Math.max(i.W, i.H)));
+      const кл = i['кл'] || Math.max(8, Math.round((sideVal() || 1280) / Math.max(i.W, i.H)));
+      st.mode = i['режим']; st.sideReal = i['сторона']; st.kReal = i['красок']; showSide(st.sideReal); showK(st.kReal);
       view.width = i.W * кл; view.height = i.H * кл;      // холст письма; кадры и схема рисуются в него с масштабом
       showPng(m.png, true);
       setImg($('scheme'), m.png);
@@ -157,7 +161,7 @@ function onMsg(w, m) {
       $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = false;
       const i = m.info;
       say('s_done', [i['мазков'], secs(), { W: i.W, H: i.H }]);
-      st.painted = st.worker; setExport(true);
+      st.painted = st.worker; setExport(i['экспорт'] !== false);
       break;
     }
     case 'xprog':
@@ -225,7 +229,7 @@ function run(paint) {
   setPainting(st.busy);
   if (paint) { $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = true; $('seedOut').textContent = st.seed; }
   hideFinal(); setExport(false);
-  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, seed: st.seed, side: +sideIn.value, every: 10 };
+  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10 };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
   st.worker.postMessage(msg);
   if (!st.ready) say('s_wait');
@@ -236,7 +240,7 @@ async function takeFile(file) {
   if (!file || !/^image\//.test(file.type || 'image/')) return;
   let bmp;
   try { bmp = await createImageBitmap(file); } catch (e) { say('s_open'); return; }
-  const MAX = 1600, k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+  const MAX = 2048, k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
@@ -295,7 +299,10 @@ nIn.addEventListener('input', () => { $('nOut').textContent = L('cellsVal', +nIn
 nIn.addEventListener('change', () => { st.N = +nIn.value; run(false); });
 gIn.addEventListener('input', () => { $('gOut').textContent = (+gIn.value).toFixed(2); });
 gIn.addEventListener('change', () => { if ((+gIn.value > 0) !== st.smartOn) { st.smartOn = +gIn.value > 0; st.N = 'авто'; } run(false); });
-sideIn.addEventListener('input', () => { $('sideOut').textContent = sideIn.value + ' px'; });
+sideIn.addEventListener('input', () => showSide());
+sideIn.addEventListener('change', () => run(false));
+kIn.addEventListener('input', () => showK());
+kIn.addEventListener('change', () => run(false));
 $('dice').addEventListener('click', () => { st.seed = newSeed(); run(true); });
 $('paint').addEventListener('click', () => { if (st.busy) stop(); else run(true); });
 function download(buf, suffix) {
@@ -337,7 +344,7 @@ $('reset').addEventListener('click', () => {
   st.lastPng = st.lastFlat = null; st.painted = null;
   tIn.value = 0.5; $('tOut').textContent = '0.50';
   gIn.value = 0.5; $('gOut').textContent = '0.50'; st.smartOn = true;
-  sideIn.value = 1280; $('sideOut').textContent = '1280 px'; $('seedOut').textContent = '—';
+  sideIn.value = 480; showSide(); kIn.value = 0; showK(); $('seedOut').textContent = '—';
   hideFinal(); setExport(false); setPainting(false);
   ['src', 'scheme', 'final'].forEach(id => { const i = $(id); if (i.src) URL.revokeObjectURL(i.src); i.removeAttribute('src'); });
   $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = true;

@@ -2,7 +2,7 @@
 import { loadPyodide } from './pyodide/pyodide.mjs';
 
 const V = new URL(import.meta.url).searchParams.get('v') || '';
-let py = null, ключ = null;
+let py = null, ключ = null, сторона = 0;
 const шлю = (m, t) => self.postMessage(m, t || []);
 
 async function старт() {
@@ -27,8 +27,8 @@ import конвейер as К
 from pyodide.ffi import to_js
 К.импорт()
 def _кадр(png, n, всего): _кадр_js(to_js(png), n, всего)
-def _разложить(N, G, ид):
-    инфо, png = К.разложить('/tmp/вход', N, G, ид)
+def _разложить(N, G, ид, красок, сторона):
+    инфо, png = К.разложить('/tmp/вход', N, G, ид, красок or 'авто', сторона or 'авто')
     return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png)])
 def _экспорт(k):
     инфо, png, плоско = К.экспорт(k, lambda доля, n: _ход_js(доля, n))
@@ -60,18 +60,19 @@ self.onmessage = async (ev) => {
   try {
     await готов;
     const G = +m.G || 0;
-    const кл = m.imageId + '|' + m.N + '|' + G;
+    const кл = m.imageId + '|' + m.N + '|' + G + '|' + (m.paints || 0) + '|' + (m.side || 0);
     if (кл !== ключ) {
       if (m.image) py.FS.writeFile('/tmp/вход', new Uint8Array(m.image));
       шлю({ type: 'stage', stage: 'layout', job: m.job });
-      const [инфо, png] = py.globals.get('_разложить')(m.N, G, m.imageId);
-      ключ = m.imageId + '|' + (m.N === 'авто' ? инфо.N : m.N) + '|' + G;
+      const [инфо, png] = py.globals.get('_разложить')(m.N, G, m.imageId, m.paints || 0, m.side || 0);
+      ключ = m.imageId + '|' + (m.N === 'авто' ? инфо.N : m.N) + '|' + G + '|' + (m.paints || 0) + '|' + (m.side || 0);
+      сторона = инфо['сторона'];
       const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
       шлю({ type: 'layout', job: m.job, info: инфо, png: b }, [b]);
     }
     if (!m.paint) return;
     шлю({ type: 'stage', stage: 'paint', job: m.job });
-    const [итог, png, плоско] = py.globals.get('_писать')(m.t, m.seed, m.side, m.every || 10);
+    const [итог, png, плоско] = py.globals.get('_писать')(m.t, m.seed, сторона || m.side || 1280, m.every || 10);
     const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
     const b2 = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
     шлю({ type: 'done', job: m.job, info: итог, png: b, flat: b2 }, [b, b2]);

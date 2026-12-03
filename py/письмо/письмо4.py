@@ -82,7 +82,7 @@ class Письмо4:
         я.s = int(np.clip(round(кл / 7), 3, 8))             # подсетка: s×s точек цели на клетку
         if 'подсетка' in план and os.environ.get('MNOGO', '1') != '0' and os.environ.get('PODSETKA', '1') != '0':
             # раскладыватель сам дал краски внутри клеток по пикселям (номера палитры → буквы → мои номера)
-            БУКВЫ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+            БУКВЫ = инфо.get('буквы') or 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'      # смена 6: больше 52 красок — буквы из план.json
             P = np.asarray(план['подсетка']); я.s = P.shape[0] // H
             свои = np.repeat(np.repeat(np.vectorize(я.ном.get)(g), я.s, 0), я.s, 1)
             карта = np.array([я.ном.get(БУКВЫ[i], -1) if i < len(БУКВЫ) else -1 for i in range(int(P.max()) + 1)])
