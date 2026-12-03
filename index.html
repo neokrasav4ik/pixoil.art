@@ -8,7 +8,7 @@
 <meta property="og:title" content="pixoil.art — any picture, painted in oil">
 <meta property="og:description" content="Turn any picture into an oil painting made of real brush strokes, right in your browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <header class="top">
@@ -77,6 +77,11 @@
         <span class="row"><span data-t="paints">Paints on the palette</span><output id="kOut">auto</output><span></span></span>
         <input type="range" id="k" min="0" max="128" step="8" value="0">
       </label>
+      <label class="ctl small">
+        <span class="row"><span data-t="workers">Painters at once</span><output id="wOut">auto</output><span></span></span>
+        <input type="range" id="w" min="0" max="8" step="1" value="0">
+        <span class="small" data-t="workersHint">Big grids are painted by several workers side by side, one per CPU core; the picture is exactly the same. Auto picks by your device.</span>
+      </label>
       <p class="small"><span data-t="canvasHint">A smaller canvas paints faster; a bigger one needs more memory. Leftmost is auto.</span> <span data-t="seed">Seed:</span> <code id="seedOut">—</code></p>
     </details>
 
@@ -84,6 +89,6 @@
   </aside>
 </main>
 
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>
