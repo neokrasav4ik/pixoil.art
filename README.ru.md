@@ -46,3 +46,11 @@
 
 ## Лицензия
 AGPL-3.0 (см. `LICENSE`), как и движок aibrush. Pyodide — MPL-2.0; YuNet — MIT. Картинки, сделанные на сайте, — ваши.
+
+## Поддержать
+
+Если pixoil.art пригодился, несколько сатоши можно отправить сюда:
+
+```
+bc1qppqdavfnkffmdrsq9nypsa2w57jmmeeurv7xew
+```

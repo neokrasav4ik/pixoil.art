@@ -46,3 +46,11 @@ Locally: run `python3 -m http.server` in the repo root and open http://localhost
 
 ## License
 AGPL-3.0 (see `LICENSE`), same as the aibrush engine. Pyodide is MPL-2.0; YuNet is MIT. Pictures you make on the site are yours.
+
+## Support
+
+If pixoil.art was useful, a few satoshi go here:
+
+```
+bc1qppqdavfnkffmdrsq9nypsa2w57jmmeeurv7xew
+```
