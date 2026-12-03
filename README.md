@@ -11,6 +11,7 @@ Everything runs **in your browser** (Python via [Pyodide](https://pyodide.org) i
 2. The site lays the picture out on a grid and shows it as the **pixel grid**. Nothing is painted yet.
 3. Set the sliders, then press **🖌 Paint**. Painting starts **only** by this button (or by 🎲 Another seed); you watch it stroke by stroke, and **■ Stop** stops it.
    - **Stroke: By cells ↔ By form** (*t*): strokes keep to their cells and the grid shows, or they get longer and follow the shapes across cell borders. Changes only the painting.
+   - **Paint: Smooth ↔ Impasto**: thin fluid paint with closed brush marks, or thick paint with bristle ridges, raised edges and blobs where the brush stops. Changes only the painting.
    - **Grid size**: cells along the long side (up to 400; starts at the value suggested for the picture).
    - **Smart cells**: merges similar neighbouring cells into bigger ones (flat areas get big strokes, details small brushes); 0 is an even grid.
    - **More settings**: **Canvas size**, **Paints on the palette** (up to 128), **Painters at once** (workers; auto by your device), and the seed.
@@ -33,7 +34,8 @@ picture ─▶ layout (py/раскладка/) ─▶ grid plan: paints, 1–3 t
 - `py/письмо/маляр.py`, `py/письмо/ядра_веб.py` — the painter that lays planned strokes with the engine, and the split of a plan into canvas bands for several painters.
 - `py/письмо/письмо4.py` — painting in "ribbons": a brush wider than a cell carries the paints of neighbouring cells.
 - `py/письмо/письмо_дин.py` — painting over smart cells (leaves of different sizes: big brushes on flat areas, small on details).
-- `py/письмо/письмо_масло.py` — painting for big grids (up to 400 cells, canvas up to 2560 px): a cell only carries colour and place, the picture is painted by strokes that run along the form across many cells, wet-in-wet, with the stroke colour mixed from the cells under it. Used when a cell is smaller than 16 px on the canvas.
+- `py/письмо/письмо_масло.py` — painting for big grids (up to 400 cells, canvas up to 2560 px): a cell only carries colour and place, the picture is painted by strokes that run along the form across many cells, wet-in-wet, with the stroke colour mixed from the cells under it. Used when a cell is smaller than 16 px on the canvas. It always starts with a solid underpainting in local colours (a gap between strokes shows a related colour, never the ground); found faces get an extra pass at half-cell detail (eyes, mouth).
+- `py/письмо/манеры.py` — how a stroke starts and ends: six ways to set the brush down and eight ways to lift it, picked per stroke so that neighbours look alike but never identical.
 - `aibrush/` — a copy of the [aibrush](https://github.com/neokrasav4ik/aibrush) oil-painting engine (version in `aibrush/ВЕРСИЯ`), unmodified.
 - `pyodide/` — the Pyodide 314.0.8 files we need (core, numpy, scipy, pillow, openblas).
 - `pack.zip` — the bundled Python for the browser. **After changing `py/` or `aibrush/`, rebuild it:** `python3 tools/build_pack.py` (and bump `V` in `app.js` and `?v=` in `index.html` so browsers don't keep a cached copy).
@@ -44,3 +46,11 @@ Locally: run `python3 -m http.server` in the repo root and open http://localhost
 
 ## License
 AGPL-3.0 (see `LICENSE`), same as the aibrush engine. Pyodide is MPL-2.0; YuNet is MIT. Pictures you make on the site are yours.
+
+## Support
+
+If pixoil.art was useful, a few satoshi go here:
+
+```
+bc1qppqdavfnkffmdrsq9nypsa2w57jmmeeurv7xew
+```
