@@ -8,7 +8,7 @@
 <meta property="og:title" content="pixoil.art — any picture, painted in oil">
 <meta property="og:description" content="Turn any picture into an oil painting made of real brush strokes, right in your browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <header class="top">
@@ -41,49 +41,48 @@
     </div>
 
     <label class="ctl">
-      <span class="name" data-t="style">Style</span>
+      <span class="name"><span data-t="style">Style</span> <span class="tip" tabindex="0" data-t-tip="tipStyle">?</span></span>
       <span class="row"><span data-t="pixel">Pixel</span><output id="tOut">0.50</output><span data-t="oil">Oil</span></span>
       <input type="range" id="t" min="0" max="1" step="0.05" value="0.5">
     </label>
 
     <label class="ctl">
-      <span class="name" data-t="cells">Grid size</span>
+      <span class="name"><span data-t="cells">Grid size</span> <span class="tip" tabindex="0" data-t-tip="tipCells">?</span></span>
       <span class="row"><span data-t="coarse">Coarse</span><output id="nOut">—</output><span data-t="fine">Fine</span></span>
       <input type="range" id="n" min="16" max="400" step="8" value="40">
     </label>
 
     <label class="ctl">
-      <span class="name" data-t="smart">Smart cells</span>
+      <span class="name"><span data-t="smart">Smart cells</span> <span class="tip" tabindex="0" data-t-tip="tipSmart">?</span></span>
       <span class="row"><span data-t="even">Even grid</span><output id="gOut">0.50</output><span data-t="bold">Bold</span></span>
       <input type="range" id="g" min="0" max="1" step="0.05" value="0.5">
-      <span class="small" data-t="smartHint">Big strokes for flat areas, small brushes for details. 0 turns it off.</span>
     </label>
 
     <button id="paint" class="primary" type="button" disabled>🖌 Paint</button>
     <div class="btns">
-      <button id="dice" type="button" data-t="dice" data-t-title="diceTitle">🎲 Roll the dice</button>
+      <button id="dice" type="button" data-t="dice" data-t-title="diceTitle">🎲 Another seed</button>
       <button id="save" type="button" disabled data-t="save" data-t-title="saveTitle">Download PNG</button>
     </div>
-    <div class="dl small"><button class="link" id="saveFlat" type="button" disabled data-t="saveFlat">PNG without relief light</button> · <button class="link" id="openFull" type="button" disabled data-t="openFull">open full size</button></div>
+    <div class="dl small"><button class="link" id="saveFlat" type="button" disabled data-t="saveFlat">PNG without relief light</button></div>
     <div class="dl small"><span data-t="export">Paint the same strokes larger:</span> <button class="link xp" data-k="2" type="button" disabled>×2</button> · <button class="link xp" data-k="3" type="button" disabled>×3</button></div>
 
     <details class="more">
       <summary data-t="more">More settings</summary>
       <label class="ctl small">
-        <span class="row"><span data-t="canvas">Canvas size</span><output id="sideOut">auto</output><span></span></span>
+        <span class="row"><span><span data-t="canvas">Canvas size</span> <span class="tip" tabindex="0" data-t-tip="tipCanvas">?</span></span><output id="sideOut">auto</output><span></span></span>
         <input type="range" id="side" min="480" max="3200" step="160" value="480">
       </label>
       <label class="ctl small">
-        <span class="row"><span data-t="paints">Paints on the palette</span><output id="kOut">auto</output><span></span></span>
+        <span class="row"><span><span data-t="paints">Paints on the palette</span> <span class="tip" tabindex="0" data-t-tip="tipPaints">?</span></span><output id="kOut">auto</output><span></span></span>
         <input type="range" id="k" min="0" max="128" step="8" value="0">
       </label>
-      <p class="small"><span data-t="canvasHint">A smaller canvas paints faster; a bigger one needs more memory. Leftmost is auto.</span> <span data-t="seed">Seed:</span> <code id="seedOut">—</code></p>
+      <p class="small"><span data-t="seed">Seed:</span> <code id="seedOut">—</code></p>
     </details>
 
-    <p class="small about" data-t-html="about">Painted by the <a href="https://github.com/neokrasav4ik/aibrush">aibrush</a> oil-painting engine, running right in your browser. The first visit downloads about 35 MB; after that it loads from cache. Open source on <a href="https://github.com/neokrasav4ik/pixoil.art">GitHub</a> (AGPL-3.0).</p>
+    <p class="small about" data-t-html="about"><a href="https://github.com/neokrasav4ik/aibrush">https://github.com/neokrasav4ik/aibrush</a><br><a href="https://github.com/neokrasav4ik/pixoil.art">https://github.com/neokrasav4ik/pixoil.art</a></p>
   </aside>
 </main>
 
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>

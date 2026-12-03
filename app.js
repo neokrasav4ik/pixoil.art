@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '11';
+const V = '12';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
 const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k');
@@ -15,6 +15,7 @@ const st = {
 
 
 // ---------- языки ----------
+const ABOUT = '<a href="https://github.com/neokrasav4ik/aibrush">https://github.com/neokrasav4ik/aibrush</a><br><a href="https://github.com/neokrasav4ik/pixoil.art">https://github.com/neokrasav4ik/pixoil.art</a>';
 const TXT = {
   en: {
     tag: 'any picture, painted in oil',
@@ -22,15 +23,20 @@ const TXT = {
     private: 'Your picture never leaves your browser: everything is painted right on your device.',
     original: 'original', grid: 'pixel grid', style: 'Style', pixel: 'Pixel', oil: 'Oil',
     cells: 'Grid size', coarse: 'Coarse', fine: 'Fine',
-    smart: 'Smart cells', even: 'Even grid', bold: 'Bold', smartHint: 'Big strokes for flat areas, small brushes for details. 0 turns it off.',
+    smart: 'Smart cells', even: 'Even grid', bold: 'Bold',
+    tipStyle: 'How the brush treats the grid. Left: strokes stay inside their cells and the pixel grid shows. Right: strokes get longer and looser, follow the shapes and cross cell borders. It changes only the painting, not the grid.',
+    tipCells: 'How many cells fit along the long side of the picture. Fewer: big cells, a bolder and more general picture. More: small cells, more detail, slower painting. "suggested" is the value picked for this picture.',
+    tipSmart: 'Merges similar neighbouring cells into bigger ones: flat areas get big strokes, details keep small brushes. Further right merges more boldly. 0 turns it off: an even grid.',
+    tipCanvas: 'Size of the painting in pixels. A smaller canvas paints faster; a bigger one needs more memory. Leftmost is auto: picked from the grid.',
+    tipPaints: 'How many paints are mixed on the palette. More paints: closer colours; fewer: a more poster-like picture. Leftmost is auto: picked from the picture and the grid.',
     leaves: (i) => `, merged into ${i.n} cells of different sizes`,
-    dice: '🎲 Roll the dice', diceTitle: 'Paint again with a different hand (new random seed)', save: 'Download PNG', saveTitle: 'With relief light: the paint ridges catch the light',
+    dice: '🎲 Another seed', diceTitle: 'Paint again with a different hand (new random seed)', save: 'Download PNG', saveTitle: 'With relief light: the paint ridges catch the light',
     reset: '↺ Start over', resetTitle: 'Clear the picture and settings, stop painting',
-    saveFlat: 'PNG without relief light', openFull: 'open full size', export: 'Paint the same strokes larger:',
+    saveFlat: 'PNG without relief light', export: 'Paint the same strokes larger:',
     s_xprog: (k, s) => `Repainting at ×${k}: ${s} s (×2 takes about 5–10 min, ×3 about 15–20 min)`,
     s_xdone: (i, s) => `Large version ready: ${i.W} × ${i.H}, ${s} s`,
-    more: 'More settings', canvas: 'Canvas size', canvasHint: 'A smaller canvas paints faster; a bigger one needs more memory. Leftmost is auto.', paints: 'Paints on the palette', seed: 'Seed:',
-    about: 'Painted by the <a href="https://github.com/neokrasav4ik/aibrush">aibrush</a> oil-painting engine, running right in your browser. The first visit downloads about 35 MB; after that it loads from cache. Open source on <a href="https://github.com/neokrasav4ik/pixoil.art">GitHub</a> (AGPL-3.0).',
+    more: 'More settings', canvas: 'Canvas size', paints: 'Paints on the palette', seed: 'Seed:',
+    about: ABOUT,
     s_pyodide: 'Starting Python in your browser…',
     s_packages: 'Loading the paint engine (about 35 MB on the first visit)…',
     s_engine: 'Setting out the paints…',
@@ -52,15 +58,20 @@ const TXT = {
     private: 'Картинка не покидает ваш браузер: всё пишется прямо на вашем устройстве.',
     original: 'исходник', grid: 'пиксельная сетка', style: 'Манера', pixel: 'Пиксель', oil: 'Масло',
     cells: 'Размер сетки', coarse: 'Крупно', fine: 'Мелко',
-    smart: 'Умные клетки', even: 'Ровная сетка', bold: 'Крупнее', smartHint: 'Ровному — крупные мазки, деталям — мелкие кисти. 0 — выключено.',
+    smart: 'Умные клетки', even: 'Ровная сетка', bold: 'Крупнее',
+    tipStyle: 'Как кисть обходится с сеткой. Влево: мазки держатся своих клеток, видна пиксельная сетка. Вправо: мазки длиннее и свободнее, идут по форме и переходят границы клеток. Меняет только письмо, сетку не меняет.',
+    tipCells: 'Сколько клеток укладывается по длинной стороне картинки. Меньше: крупные клетки, картина обобщённее. Больше: мелкие клетки, больше деталей, письмо дольше. «совет» — значение, подобранное под эту картинку.',
+    tipSmart: 'Сливает похожие соседние клетки в крупные: ровным местам — крупные мазки, деталям — мелкие кисти. Чем правее, тем смелее слияние. 0 — выключено, ровная сетка.',
+    tipCanvas: 'Размер картины в пикселях. Чем меньше холст, тем быстрее письмо; чем больше, тем больше памяти. Крайнее левое — авто: по сетке.',
+    tipPaints: 'Сколько красок смешано на палитре. Больше красок — точнее цвет, меньше — плакатнее. Крайнее левое — авто: по картинке и сетке.',
     leaves: (i) => `, собрана в ${i.n} клеток разного размера`,
-    dice: '🎲 Бросить кости', diceTitle: 'Написать заново другой рукой (новый случайный сид)', save: 'Скачать PNG', saveTitle: 'Со светом рельефа: валики краски ловят свет',
+    dice: '🎲 Другой сид', diceTitle: 'Написать заново другой рукой (новый случайный сид)', save: 'Скачать PNG', saveTitle: 'Со светом рельефа: валики краски ловят свет',
     reset: '↺ Сначала', resetTitle: 'Убрать картинку и настройки, остановить письмо',
-    saveFlat: 'PNG без света рельефа', openFull: 'открыть в полном размере', export: 'Переписать те же мазки крупнее:',
+    saveFlat: 'PNG без света рельефа', export: 'Переписать те же мазки крупнее:',
     s_xprog: (k, s) => `Переписываю в ×${k}: ${s} с (×2 — около 5–10 мин, ×3 — около 15–20 мин)`,
     s_xdone: (i, s) => `Большая версия готова: ${i.W} × ${i.H}, ${s} с`,
-    more: 'Ещё настройки', canvas: 'Размер холста', canvasHint: 'Чем меньше холст, тем быстрее письмо; чем больше, тем больше памяти. Крайнее левое — авто.', paints: 'Красок в палитре', seed: 'Сид:',
-    about: 'Пишет движок масляной живописи <a href="https://github.com/neokrasav4ik/aibrush">aibrush</a> прямо в вашем браузере. Первый заход скачивает около 35 МБ, дальше всё берётся из кэша. Открытый код на <a href="https://github.com/neokrasav4ik/pixoil.art">GitHub</a> (AGPL-3.0).',
+    more: 'Ещё настройки', canvas: 'Размер холста', paints: 'Красок в палитре', seed: 'Сид:',
+    about: ABOUT,
     s_pyodide: 'Запускаю Python в браузере…',
     s_packages: 'Загружаю движок живописи (около 35 МБ при первом заходе)…',
     s_engine: 'Раскладываю краски…',
@@ -85,6 +96,7 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = L(e.dataset.t); });
   document.querySelectorAll('[data-t-html]').forEach(e => { e.innerHTML = L(e.dataset.tHtml); });
+  document.querySelectorAll('[data-t-tip]').forEach(e => { e.dataset.tip = L(e.dataset.tTip); e.setAttribute('aria-label', L(e.dataset.tTip)); });
   document.querySelectorAll('[data-t-title]').forEach(e => { e.title = L(e.dataset.tTitle); });
   document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
   showN(); showSide(st.sideReal); showK(st.kReal); setPainting(st.busy);
@@ -158,7 +170,7 @@ function onMsg(w, m) {
       showPng(m.png);
       st.lastPng = m.png; st.lastFlat = m.flat;
       showFinal(m.png);
-      $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = false;
+      $('save').disabled = $('saveFlat').disabled = false;
       const i = m.info;
       say('s_done', [i['мазков'], secs(), { W: i.W, H: i.H }]);
       st.painted = st.worker; setExport(i['экспорт'] !== false);
@@ -170,7 +182,7 @@ function onMsg(w, m) {
     case 'xdone': {
       st.busy = false; setPainting(false);
       st.lastPng = m.png; st.lastFlat = m.flat; showFinal(m.png);
-      $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = false;
+      $('save').disabled = $('saveFlat').disabled = false;
       say('s_xdone', [m.info, secs()]);
       setExport(true);
       break;
@@ -227,7 +239,7 @@ function run(paint) {
   if (st.busy) makeWorker();                // письмо нельзя прервать изнутри — новый воркер (Python из кэша)
   st.busy = !!paint; st.job++; st.t0 = performance.now();
   setPainting(st.busy);
-  if (paint) { $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = true; $('seedOut').textContent = st.seed; }
+  if (paint) { st.paintedImage = st.imageId; $('save').disabled = $('saveFlat').disabled = true; $('seedOut').textContent = st.seed; }
   hideFinal(); setExport(false);
   const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10 };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
@@ -253,7 +265,7 @@ async function takeFile(file) {
   setImg($('src'), st.image); $('scheme').removeAttribute('src');
   document.body.classList.add('has-image'); $('reset').hidden = false;
   view.width = 1; view.height = 1;
-  st.lastPng = st.lastFlat = null; $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = true;
+  st.lastPng = st.lastFlat = null; $('save').disabled = $('saveFlat').disabled = true;
   run(false);
 }
 
@@ -275,14 +287,14 @@ window.addEventListener('paste', (e) => {
 // правая кнопка по полю — в меню браузера есть «Вставить»: меню «Вставить» браузер показывает только над
 // редактируемым полем, поэтому на нажатие правой кнопки подкладываем под курсор невидимый contenteditable;
 // меню строится уже над ним (Chrome и Firefox), а вставка приходит обычным событием paste выше.
-// Над готовой картинкой (<img>) не подкладываем — там остаётся родное меню «открыть / сохранить картинку».
+// Над готовой картинкой (<img>) тоже подкладываем: Chrome показывает и пункты картинки («открыть / сохранить»), и «Вставить».
 const catcher = document.createElement('div');
 catcher.contentEditable = 'true'; catcher.className = 'paste-catcher'; catcher.setAttribute('aria-hidden', 'true');
 document.body.appendChild(catcher);
 function hideCatcher() { catcher.style.display = 'none'; catcher.textContent = ''; }
 hideCatcher();
 drop.addEventListener('mousedown', (e) => {
-  if (e.button !== 2 || e.target.closest('img, a, button, label, input')) return;
+  if (e.button !== 2 || e.target.closest('a, button, label, input')) return;
   catcher.style.left = (e.clientX - 12) + 'px'; catcher.style.top = (e.clientY - 12) + 'px';
   catcher.style.display = 'block'; catcher.focus({ preventScroll: true });
 });
@@ -294,17 +306,22 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideCatche
 drop.addEventListener('click', (e) => { if (!st.image && e.target === drop) $('file').click(); });
 
 // ---------- ручки ----------
+// Пока картинку ещё не писали, ползунок только перестраивает сетку. Когда по ней уже нажимали «Писать»
+// (письмо идёт или закончено), новая настройка сразу переписывает картину с тем же сидом — чтобы на той же
+// картинке можно было искать настройки, а не гадать, почему поле не меняется («Манера» сетку вообще не меняет).
+const again = () => run(st.paintedImage === st.imageId);
 tIn.addEventListener('input', () => { $('tOut').textContent = (+tIn.value).toFixed(2); });
+tIn.addEventListener('change', () => { if (st.paintedImage === st.imageId) run(true); });
 nIn.addEventListener('input', () => { $('nOut').textContent = L('cellsVal', +nIn.value, +nIn.value === st.Nsug); });
-nIn.addEventListener('change', () => { st.N = +nIn.value; run(false); });
+nIn.addEventListener('change', () => { st.N = +nIn.value; again(); });
 gIn.addEventListener('input', () => { $('gOut').textContent = (+gIn.value).toFixed(2); });
-gIn.addEventListener('change', () => { if ((+gIn.value > 0) !== st.smartOn) { st.smartOn = +gIn.value > 0; st.N = 'авто'; } run(false); });
+gIn.addEventListener('change', () => { if ((+gIn.value > 0) !== st.smartOn) { st.smartOn = +gIn.value > 0; st.N = 'авто'; } again(); });
 sideIn.addEventListener('input', () => showSide());
-sideIn.addEventListener('change', () => run(false));
+sideIn.addEventListener('change', again);
 kIn.addEventListener('input', () => showK());
-kIn.addEventListener('change', () => run(false));
+kIn.addEventListener('change', again);
 $('dice').addEventListener('click', () => { st.seed = newSeed(); run(true); });
-$('paint').addEventListener('click', () => { if (st.busy) stop(); else run(true); });
+$('paint').addEventListener('click', () => { if (st.busy) { stop(); st.paintedImage = null; } else run(true); });
 function download(buf, suffix) {
   if (!buf) return;
   const a = document.createElement('a');
@@ -331,11 +348,10 @@ document.querySelectorAll('.xp').forEach(b => b.addEventListener('click', () => 
   if (st.busy || st.painted !== st.worker) return;
   st.xk = +b.dataset.k; st.busy = true; st.job++; st.t0 = performance.now();
   setPainting(true); setExport(false);
-  $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = true;
+  $('save').disabled = $('saveFlat').disabled = true;
   say('s_xprog', [st.xk, 0], 0);
   st.worker.postMessage({ cmd: 'export', job: st.job, k: st.xk });
 }));
-$('openFull').addEventListener('click', () => { if ($('final').src) window.open($('final').src, '_blank'); });
 
 // ---------- сброс: без перезагрузки страницы ----------
 $('reset').addEventListener('click', () => {
@@ -347,7 +363,7 @@ $('reset').addEventListener('click', () => {
   sideIn.value = 480; showSide(); kIn.value = 0; showK(); $('seedOut').textContent = '—';
   hideFinal(); setExport(false); setPainting(false);
   ['src', 'scheme', 'final'].forEach(id => { const i = $(id); if (i.src) URL.revokeObjectURL(i.src); i.removeAttribute('src'); });
-  $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = true;
+  $('save').disabled = $('saveFlat').disabled = true;
   $('file').value = '';
   view.width = 1; view.height = 1;
   document.body.classList.remove('has-image'); $('reset').hidden = true;
