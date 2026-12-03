@@ -2,29 +2,39 @@
 
 **English** · [Русский](README.ru.md)
 
-**Pixel art, painted in oil.** A converter site: give it a picture and get it back as *pixoil art* — a pixel grid where every cell is laid down by a real oil-paint brush stroke (the [aibrush](https://github.com/neokrasav4ik/aibrush) engine), with the brush loaded with several paints at once.
+**Any picture, painted in oil.** A converter site: give it any picture (a photo, a drawing, a logo, pixel art) and get it back as an oil painting made of real brush strokes of the [aibrush](https://github.com/neokrasav4ik/aibrush) engine, with a rich palette and a brush loaded with several paints at once. The idea was born from pixel art: the picture is first laid out on a grid of cells, and the grid is what the painter works from.
 
-Everything runs **in your browser** (Python via [Pyodide](https://pyodide.org), a single thread in a Web Worker). Your picture is never uploaded: there is no server, just a static page on GitHub Pages.
+Everything runs **in your browser** (Python via [Pyodide](https://pyodide.org) in Web Workers; big grids are painted by several workers at once, one per CPU core). Your picture is never uploaded: there is no server, just a static page on GitHub Pages.
 
 ## How to use
-1. Open https://pixoil.art and drop in a picture (or pick a file, paste with Ctrl+V, or press "пример" for a sample).
-2. The site lays the picture out on a grid and starts painting — you watch the painting happen stroke by stroke.
-3. Sliders: **Stroke: by cells ↔ by form** (*t*: strokes keep to their cells, or follow the shapes across cell borders), **Paint: smooth ↔ impasto** (thin fluid paint with closed brush marks, or thick paint with bristle ridges, raised edges and blobs where the brush stops) and **клеток** (cells along the long side; defaults to the layout's suggestion). **🎲 Another seed** (Другой сид) — same picture, a different hand (new seed). **скачать PNG** downloads the result.
+1. Open https://pixoil.art and drop in a picture (or choose a file, paste with Ctrl+V or right-click → Paste, or try the sample). Big photos are welcome; they are scaled to 2048 px on the long side.
+2. The site lays the picture out on a grid and shows it as the **pixel grid**. Nothing is painted yet.
+3. Set the sliders, then press **🖌 Paint**. Painting starts **only** by this button (or by 🎲 Another seed); you watch it stroke by stroke, and **■ Stop** stops it.
+   - **Stroke: By cells ↔ By form** (*t*): strokes keep to their cells and the grid shows, or they get longer and follow the shapes across cell borders. Changes only the painting.
+   - **Paint: Smooth ↔ Impasto**: thin fluid paint with closed brush marks, or thick paint with bristle ridges, raised edges and blobs where the brush stops. Changes only the painting.
+   - **Grid size**: cells along the long side (up to 400; starts at the value suggested for the picture).
+   - **Smart cells**: merges similar neighbouring cells into bigger ones (flat areas get big strokes, details small brushes); 0 is an even grid.
+   - **More settings**: **Canvas size**, **Paints on the palette** (up to 128), **Painters at once** (workers; auto by your device), and the seed.
+   - Every slider has a **?** with a short explanation.
+4. Moving a slider after a painting is done does **not** repaint: the grid thumbnail updates at once, the finished painting stays with a note that it is out of date, and **Paint** is highlighted. Click the pixel grid thumbnail to compare the new grid with the painting.
+5. **🎲 Another seed**: the same picture painted by a different hand. **Download PNG** (with relief light on the paint ridges), **PNG without relief light**, and **×2 / ×3**: the same strokes painted again at a larger size (×2 takes about 5–10 min, ×3 about 15–20 min).
 
-The first visit downloads about 35 MB (Python, numpy, scipy, pillow, the engine); after that everything comes from the browser cache. Painting one picture takes 1–3 minutes.
+The first visit downloads about 35 MB (Python, numpy, scipy, pillow, the engine); after that everything comes from the browser cache. Painting takes from about a minute to several minutes, depending on the grid, canvas size and number of CPU cores.
 
 ## How it works
 ```
 picture ─▶ layout (py/раскладка/) ─▶ grid plan: paints, 1–3 tones per cell, directions, importance
-                                     └─▶ painting (py/письмо/письмо4.py) ─▶ aibrush strokes ─▶ canvas
+                                     └─▶ painting (py/письмо/письмо4.py or письмо_масло.py) ─▶ aibrush strokes ─▶ canvas
 ```
 - `index.html`, `app.js`, `style.css` — the page.
 - `worker.js` — Web Worker: loads Pyodide from `pyodide/`, unpacks `pack.zip`, calls `py/конвейер.py`.
 - `painter.js` — painter workers for big grids: the canvas is split into bands, each band is painted by its own worker (own Pyodide, same engine), neighbours swap border strips. The result is bit-for-bit the same as with one painter. The number of painters follows the device cores and memory (slider “Painters at once” in More settings).
-- `py/конвейер.py` — the glue: `разложить(path, N)` (layout) and `писать(t, seed, frame)` (paint) with live canvas frames.
-- `py/раскладка/` — lays a picture out on a grid (face detection: YuNet, MIT, in pure numpy).
+- `py/конвейер.py` — the glue: `разложить(path, N, smart, id, paints, side)` (layout), `писать(t, seed, frame)` (paint) with live canvas frames, `масло_*` (painting by several painters), `экспорт(k)` (the same strokes ×k larger, replayed from the stroke journal).
+- `py/раскладка/` — lays a picture out on a grid (face detection: YuNet, MIT, in pure numpy); `дерево.py` — smart cells (merging cells into leaves of different sizes).
+- `py/письмо/маляр.py`, `py/письмо/ядра_веб.py` — the painter that lays planned strokes with the engine, and the split of a plan into canvas bands for several painters.
 - `py/письмо/письмо4.py` — painting in "ribbons": a brush wider than a cell carries the paints of neighbouring cells.
-- `py/письмо/письмо_масло.py` — painting for big grids (up to 400 cells, canvas up to 2560 px): a cell only carries colour and place, the picture is painted by strokes that run along the form across many cells, wet-in-wet, with the stroke colour mixed from the cells under it. Used when a cell is smaller than 16 px on the canvas. It always starts with a solid underpainting in local colours (a gap between strokes shows a related colour, never the ground), then paints; found faces get an extra pass at half-cell detail (eyes, mouth).
+- `py/письмо/письмо_дин.py` — painting over smart cells (leaves of different sizes: big brushes on flat areas, small on details).
+- `py/письмо/письмо_масло.py` — painting for big grids (up to 400 cells, canvas up to 2560 px): a cell only carries colour and place, the picture is painted by strokes that run along the form across many cells, wet-in-wet, with the stroke colour mixed from the cells under it. Used when a cell is smaller than 16 px on the canvas. It always starts with a solid underpainting in local colours (a gap between strokes shows a related colour, never the ground); found faces get an extra pass at half-cell detail (eyes, mouth).
 - `py/письмо/манеры.py` — how a stroke starts and ends: six ways to set the brush down and eight ways to lift it, picked per stroke so that neighbours look alike but never identical.
 - `aibrush/` — a copy of the [aibrush](https://github.com/neokrasav4ik/aibrush) oil-painting engine (version in `aibrush/ВЕРСИЯ`), unmodified.
 - `pyodide/` — the Pyodide 314.0.8 files we need (core, numpy, scipy, pillow, openblas).

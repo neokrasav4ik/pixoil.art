@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '14';
+const V = '15';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
 const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k'), pIn = $('p');
@@ -51,6 +51,7 @@ const TXT = {
     s_stopped: 'Stopped.', paint: '🖌 Paint', stop: '■ Stop',
     s_wait: 'Still loading, painting will start right after…',
     s_grid: (i) => `Grid ${i.W} × ${i.H}${i.n ? L('leaves', i) : ''}, ${i.k} paints. Starting to paint…`,
+    s_stale: (i) => (i ? `Grid ${i.W} × ${i.H}${i.n ? L('leaves', i) : ''}, ${i.k} paints. ` : '') + 'Settings changed: the painting still shows the old ones. Press Paint to repaint (click the pixel grid to compare).',
     s_frame: (n, s) => `Painting: stroke ${n} · ${s} s`,
     s_done: (n, s, i) => `Done: ${n} strokes in ${s} s · grid ${i.W} × ${i.H}`,
     s_err: 'Something went wrong', s_open: 'Could not open this picture.',
@@ -89,6 +90,7 @@ const TXT = {
     s_stopped: 'Остановлено.', paint: '🖌 Писать', stop: '■ Стоп',
     s_wait: 'Ещё загружаюсь, письмо начнётся сразу после…',
     s_grid: (i) => `Сетка ${i.W} × ${i.H}${i.n ? L('leaves', i) : ''}, ${i.k} красок. Начинаю писать…`,
+    s_stale: (i) => (i ? `Сетка ${i.W} × ${i.H}${i.n ? L('leaves', i) : ''}, ${i.k} красок. ` : '') + 'Настройки изменены, картина пока по прежним. Нажмите «Писать», чтобы переписать (щелчок по пиксельной сетке — сравнить).',
     s_frame: (n, s) => `Пишу: мазок ${n} · ${s} с`,
     s_done: (n, s, i) => `Готово: ${n} мазков за ${s} с · сетка ${i.W} × ${i.H}`,
     s_err: 'Что-то пошло не так', s_open: 'Не получилось открыть эту картинку.',
@@ -162,9 +164,11 @@ function onMsg(w, m) {
       const кл = i['кл'] || Math.max(8, Math.round((sideVal() || 1280) / Math.max(i.W, i.H)));
       st.mode = i['режим']; st.sideReal = i['сторона']; st.kReal = i['красок']; showSide(st.sideReal); showK(st.kReal);
       view.width = i.W * кл; view.height = i.H * кл;      // холст письма; кадры и схема рисуются в него с масштабом
-      showPng(m.png, true);
+      st.schemePng = m.png;
       setImg($('scheme'), m.png);
-      say(st.busy ? 's_grid' : 's_laid', [{ W: i.W, H: i.H, k: i['красок'], n: i['листьев'] || 0 }], st.busy ? 0 : null);
+      // готовая картина остаётся в поле до «Писать», новая сетка — в миниатюре (или в поле, если сейчас сравнивают)
+      if (st.busy || !hasPainting() || !document.body.classList.contains('final-on')) showPng(m.png, true);
+      say(st.busy ? 's_grid' : (hasPainting() ? 's_stale' : 's_laid'), [{ W: i.W, H: i.H, k: i['красок'], n: i['листьев'] || 0 }], st.busy ? 0 : null);
       break;
     }
     case 'frame':
@@ -188,6 +192,7 @@ function onMsg(w, m) {
       const i = m.info;
       say('s_done', [i['мазков'], secs(), { W: i.W, H: i.H }]);
       st.painted = st.worker; setExport(i['экспорт'] !== false);
+      if (st.pending) { st.pending = false; markStale(); run(false); }   // ползунки двигали во время письма — только сетка
       break;
     }
     case 'xprog':
@@ -244,8 +249,10 @@ async function showTile(m) {
 // готовая картинка — настоящий <img>: правой кнопкой «открыть в новой вкладке» / «сохранить как» в полном размере
 function showFinal(buf) {
   const img = $('final');
-  if (img.src) URL.revokeObjectURL(img.src);
-  img.src = URL.createObjectURL(new Blob([buf], { type: 'image/png' }));
+  if (buf) {
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(new Blob([buf], { type: 'image/png' }));
+  }
   img.hidden = false; document.body.classList.add('final-on');
 }
 function hideFinal() { document.body.classList.remove('final-on'); }
@@ -262,7 +269,8 @@ function run(paint) {
   st.busy = !!paint; st.job++; st.t0 = performance.now();
   setPainting(st.busy);
   if (paint) { st.paintedImage = st.imageId; $('save').disabled = $('saveFlat').disabled = true; $('seedOut').textContent = st.seed; }
-  hideFinal(); setExport(false);
+  if (paint || !hasPainting()) { hideFinal(); setExport(false); }   // одна сетка — готовую картину не трогаем
+  if (paint) markStale(false);
   const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, p: +pIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
     cores: navigator.hardwareConcurrency || 2, mem: navigator.deviceMemory || 0, workers: +$('w').value };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
@@ -289,6 +297,7 @@ async function takeFile(file) {
   document.body.classList.add('has-image'); $('reset').hidden = false;
   view.width = 1; view.height = 1;
   st.lastPng = st.lastFlat = null; $('save').disabled = $('saveFlat').disabled = true;
+  st.pending = false; markStale(false);
   run(false);
 }
 
@@ -329,14 +338,38 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideCatche
 drop.addEventListener('click', (e) => { if (!st.image && e.target === drop) $('file').click(); });
 
 // ---------- ручки ----------
-// Пока картинку ещё не писали, ползунок только перестраивает сетку. Когда по ней уже нажимали «Писать»
-// (письмо идёт или закончено), новая настройка сразу переписывает картину с тем же сидом — чтобы на той же
-// картинке можно было искать настройки, а не гадать, почему поле не меняется («Манера» сетку вообще не меняет).
-const again = () => run(st.paintedImage === st.imageId);
+// Письмо начинается только по «Писать» (и «Другой сид»). Ползунок сетки сразу перестраивает сетку: до письма — в поле,
+// после письма — в миниатюре «пиксельная сетка», а готовая картина остаётся в поле с пометкой «устарела» до «Писать».
+// Во время письма ползунки письмо не трогают: новая сетка покажется, когда оно закончится.
+function hasPainting() { return !st.busy && !!st.lastPng && st.paintedImage === st.imageId; }
+function markStale(on = true) {
+  st.stale = on && hasPainting();
+  $('paint').classList.toggle('again', !!st.stale);
+  document.body.classList.toggle('stale', !!st.stale);
+}
+function again() {
+  if (!st.image) return;
+  if (st.busy) { st.pending = true; return; }
+  markStale(); run(false);
+}
 tIn.addEventListener('input', () => { $('tOut').textContent = (+tIn.value).toFixed(2); });
-tIn.addEventListener('change', () => { if (st.paintedImage === st.imageId) run(true); });
+tIn.addEventListener('change', () => {          // «Мазок» сетку не меняет — только напомнить про «Писать»
+  if (st.busy) st.pending = true;
+  else if (hasPainting()) { markStale(); say('s_stale'); }
+});
 pIn.addEventListener('input', () => { $('pOut').textContent = (+pIn.value).toFixed(2); });
-pIn.addEventListener('change', () => { if (st.paintedImage === st.imageId) run(true); });
+pIn.addEventListener('change', () => {          // «Краска» сетку тоже не меняет
+  if (st.busy) st.pending = true;
+  else if (hasPainting()) { markStale(); say('s_stale'); }
+});
+// щелчок по миниатюре «пиксельная сетка» при готовой картине — показать в поле сетку / вернуть картину
+$('scheme').addEventListener('click', () => {
+  if (!hasPainting() || !st.schemePng) return;
+  if (document.body.classList.contains('final-on')) { hideFinal(); showPng(st.schemePng, true); }
+  else showFinal();
+});
+$('final').addEventListener('click', () => { if (st.stale && st.schemePng) { hideFinal(); showPng(st.schemePng, true); } });
+view.addEventListener('click', () => { if (hasPainting()) showFinal(); });
 nIn.addEventListener('input', () => { $('nOut').textContent = L('cellsVal', +nIn.value, +nIn.value === st.Nsug); });
 nIn.addEventListener('change', () => { st.N = +nIn.value; again(); });
 gIn.addEventListener('input', () => { $('gOut').textContent = (+gIn.value).toFixed(2); });
@@ -383,7 +416,7 @@ document.querySelectorAll('.xp').forEach(b => b.addEventListener('click', () => 
 $('reset').addEventListener('click', () => {
   if (st.busy) makeWorker();                // идёт письмо — останавливаем (Python поднимется из кэша)
   st.busy = false; st.job++; st.image = null; st.imageId++; st.N = 'авто'; st.Nsug = null; st.seed = newSeed();
-  st.lastPng = st.lastFlat = null; st.painted = null;
+  st.lastPng = st.lastFlat = null; st.painted = null; st.pending = false; st.schemePng = null; markStale(false);
   tIn.value = 0.5; $('tOut').textContent = '0.50';
   pIn.value = 0.5; $('pOut').textContent = '0.50';
   gIn.value = 0.5; $('gOut').textContent = '0.50'; st.smartOn = true;

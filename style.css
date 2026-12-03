@@ -94,3 +94,9 @@ code { font-size: 12px; }
 
 /* невидимое поле под курсором для «Вставить» в меню правой кнопки */
 .paste-catcher { position: fixed; width: 24px; height: 24px; opacity: 0; z-index: 9999; overflow: hidden; caret-color: transparent; outline: none; color: transparent; }
+
+/* настройки изменены после письма: картина устарела — «Писать» подсвечена, сетку можно сравнить по щелчку */
+.primary.again { box-shadow: 0 0 0 3px #f0c98766; animation: again 1.6s ease-in-out infinite; }
+@keyframes again { 50% { box-shadow: 0 0 0 6px #f0c98722; } }
+.stale #final { opacity: .72; }
+.stale #scheme, .stale #final, .stale #view { cursor: pointer; }
