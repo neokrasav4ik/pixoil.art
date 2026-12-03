@@ -27,8 +27,8 @@ import конвейер as К
 from pyodide.ffi import to_js
 К.импорт()
 def _кадр(png, n, всего): _кадр_js(to_js(png), n, всего)
-def _разложить(N):
-    инфо, png = К.разложить('/tmp/вход', N)
+def _разложить(N, G, ид):
+    инфо, png = К.разложить('/tmp/вход', N, G, ид)
     return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png)])
 def _экспорт(k):
     инфо, png, плоско = К.экспорт(k, lambda доля, n: _ход_js(доля, n))
@@ -59,12 +59,13 @@ self.onmessage = async (ev) => {
   if (m.cmd !== 'run') return;
   try {
     await готов;
-    const кл = m.imageId + '|' + m.N;
+    const G = +m.G || 0;
+    const кл = m.imageId + '|' + m.N + '|' + G;
     if (кл !== ключ) {
       if (m.image) py.FS.writeFile('/tmp/вход', new Uint8Array(m.image));
       шлю({ type: 'stage', stage: 'layout', job: m.job });
-      const [инфо, png] = py.globals.get('_разложить')(m.N);
-      ключ = m.imageId + '|' + (m.N === 'авто' ? инфо.N : m.N);
+      const [инфо, png] = py.globals.get('_разложить')(m.N, G, m.imageId);
+      ключ = m.imageId + '|' + (m.N === 'авто' ? инфо.N : m.N) + '|' + G;
       const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
       шлю({ type: 'layout', job: m.job, info: инфо, png: b }, [b]);
     }
