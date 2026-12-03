@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '16';
+const V = '17';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
 const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k'), pIn = $('p');
@@ -418,7 +418,7 @@ $('reset').addEventListener('click', () => {
   st.busy = false; st.job++; st.image = null; st.imageId++; st.N = 'авто'; st.Nsug = null; st.seed = newSeed();
   st.lastPng = st.lastFlat = null; st.painted = null; st.pending = false; st.schemePng = null; markStale(false);
   tIn.value = 0.75; $('tOut').textContent = '0.75';
-  pIn.value = 0.2; $('pOut').textContent = '0.20';
+  pIn.value = 0.35; $('pOut').textContent = '0.35';
   gIn.value = 0.3; $('gOut').textContent = '0.30'; st.smartOn = true;
   sideIn.value = 480; showSide(); kIn.value = 0; showK(); $('w').value = 0; showW(); $('seedOut').textContent = '—';
   hideFinal(); setExport(false); setPainting(false);
