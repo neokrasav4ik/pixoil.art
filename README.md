@@ -1,33 +1,35 @@
 # pixoil.art
 
-**Пиксель-арт, написанный маслом.** Сайт-конвертер: даёте картинку — получаете её в виде «пиксоиларта»: сетка клеток, каждую из которых кладёт настоящий мазок масляной кисти (движок [aibrush](aibrush/README.md)), а кисть грузится сразу несколькими красками.
+**English** · [Русский](README.ru.md)
 
-Всё считается **в браузере** (Python через [Pyodide](https://pyodide.org), один поток в Web Worker). Картинка никуда не отправляется, сервера нет — это статическая страница на GitHub Pages.
+**Pixel art, painted in oil.** A converter site: give it a picture and get it back as *pixoil art* — a pixel grid where every cell is laid down by a real oil-paint brush stroke (the [aibrush](aibrush/README.md) engine), with the brush loaded with several paints at once.
 
-## Как пользоваться
-1. Откройте https://pixoil.art и перетащите картинку (или выберите файл, вставьте Ctrl+V, нажмите «пример»).
-2. Сайт раскладывает картинку на клетки и начинает писать — письмо видно по ходу.
-3. Ползунки: **пиксель ↔ оил** (t: от строгой сетки к свободной живописи) и **клеток** (по длинной стороне; по умолчанию — совет раскладывателя). **🎲 бросить кости** — тот же рисунок, другая рука (новый сид). «скачать PNG» — итог.
+Everything runs **in your browser** (Python via [Pyodide](https://pyodide.org), a single thread in a Web Worker). Your picture is never uploaded: there is no server, just a static page on GitHub Pages.
 
-Первый запуск скачивает около 45 МБ (Python, numpy, scipy, pillow, движок), дальше всё берётся из кэша браузера. Письмо одной картинки — 1–3 минуты.
+## How to use
+1. Open https://pixoil.art and drop in a picture (or pick a file, paste with Ctrl+V, or press "пример" for a sample).
+2. The site lays the picture out on a grid and starts painting — you watch the painting happen stroke by stroke.
+3. Sliders: **пиксель ↔ оил** (pixel ↔ oil, *t*: from a strict grid to loose painting) and **клеток** (cells along the long side; defaults to the layout's suggestion). **🎲 бросить кости** (roll the dice) — same picture, a different hand (new seed). **скачать PNG** downloads the result.
 
-## Как устроено
+The first visit downloads about 45 MB (Python, numpy, scipy, pillow, the engine); after that everything comes from the browser cache. Painting one picture takes 1–3 minutes.
+
+## How it works
 ```
-картинка ─▶ раскладка (py/раскладка/) ─▶ план сетки: краски, 1–3 тона на клетку, направления, важность
-                                          └─▶ письмо (py/письмо/письмо4.py) ─▶ мазки движка aibrush ─▶ холст
+picture ─▶ layout (py/раскладка/) ─▶ grid plan: paints, 1–3 tones per cell, directions, importance
+                                     └─▶ painting (py/письмо/письмо4.py) ─▶ aibrush strokes ─▶ canvas
 ```
-- `index.html`, `app.js`, `style.css` — страница.
-- `worker.js` — Web Worker: грузит Pyodide из `pyodide/`, распаковывает `pack.zip`, зовёт `py/конвейер.py`.
-- `py/конвейер.py` — склейка: `разложить(путь, N)` и `писать(t, сид, кадр)` с показом холста по ходу.
-- `py/раскладка/` — раскладыватель картинки в сетку (поиск лиц — YuNet, MIT, на чистом numpy).
-- `py/письмо/письмо4.py` — письмо «лентами»: кисть шире клетки несёт краски соседних клеток.
-- `aibrush/` — движок масляной живописи aibrush (версия в `aibrush/ВЕРСИЯ`), без правок.
-- `pyodide/` — нужные файлы Pyodide 314.0.8 (ядро, numpy, scipy, pillow, openblas).
-- `pack.zip` — собранный Python для браузера. **После правок в `py/` или `aibrush/` пересоберите:** `python3 tools/build_pack.py` (и поднимите `V` в `app.js` и `?v=` в `index.html`, чтобы браузеры не взяли старый из кэша).
+- `index.html`, `app.js`, `style.css` — the page.
+- `worker.js` — Web Worker: loads Pyodide from `pyodide/`, unpacks `pack.zip`, calls `py/конвейер.py`.
+- `py/конвейер.py` — the glue: `разложить(path, N)` (layout) and `писать(t, seed, frame)` (paint) with live canvas frames.
+- `py/раскладка/` — lays a picture out on a grid (face detection: YuNet, MIT, in pure numpy).
+- `py/письмо/письмо4.py` — painting in "ribbons": a brush wider than a cell carries the paints of neighbouring cells.
+- `aibrush/` — the aibrush oil-painting engine (version in `aibrush/ВЕРСИЯ`), unmodified.
+- `pyodide/` — the Pyodide 314.0.8 files we need (core, numpy, scipy, pillow, openblas).
+- `pack.zip` — the bundled Python for the browser. **After changing `py/` or `aibrush/`, rebuild it:** `python3 tools/build_pack.py` (and bump `V` in `app.js` and `?v=` in `index.html` so browsers don't keep a cached copy).
 
-Проверить без браузера: `pip install numpy scipy pillow`, затем `python3 py/конвейер.py картинка.png 0.5 [N] [сид]` (кадры и итог — в `проверка/`).
+Without a browser: `pip install numpy scipy pillow`, then `python3 py/конвейер.py picture.png 0.5 [N] [seed]` (frames and the result go to `проверка/`).
 
-Локально: `python3 -m http.server` в корне и открыть http://localhost:8000.
+Locally: run `python3 -m http.server` in the repo root and open http://localhost:8000.
 
-## Лицензия
-AGPL-3.0 (см. `LICENSE`), как и движок aibrush. Pyodide — MPL-2.0; YuNet — MIT. Картинки, сделанные на сайте, — ваши.
+## License
+AGPL-3.0 (see `LICENSE`), same as the aibrush engine. Pyodide is MPL-2.0; YuNet is MIT. Pictures you make on the site are yours.
