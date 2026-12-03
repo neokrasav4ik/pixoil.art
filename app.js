@@ -2,11 +2,11 @@
 const V = '6';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
-const tIn = $('t'), nIn = $('n'), sideIn = $('side');
+const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g');
 
 const st = {
   worker: null, ready: false, busy: false, job: 0, sentImageTo: null,
-  image: null, imageId: 0, N: 'авто', Nsug: null, seed: newSeed(), lastPng: null, name: 'pixoil',
+  image: null, imageId: 0, smartOn: true, N: 'авто', Nsug: null, seed: newSeed(), lastPng: null, name: 'pixoil',
   t0: 0, total: 0,
 };
 
@@ -19,6 +19,8 @@ const TXT = {
     private: 'Your picture never leaves your browser: everything is painted right on your device.',
     original: 'original', grid: 'pixel grid', style: 'Style', pixel: 'Pixel', oil: 'Oil',
     cells: 'Grid size', coarse: 'Coarse', fine: 'Fine',
+    smart: 'Smart cells', even: 'Even grid', bold: 'Bold', smartHint: 'Big strokes for flat areas, small brushes for details. 0 turns it off.',
+    leaves: (i) => `, merged into ${i.n} cells of different sizes`,
     dice: '🎲 Roll the dice', diceTitle: 'Paint again with a different hand (new random seed)', save: 'Download PNG', saveTitle: 'With relief light: the paint ridges catch the light',
     reset: '↺ Start over', resetTitle: 'Clear the picture and settings, stop painting',
     saveFlat: 'PNG without relief light', openFull: 'open full size', export: 'Paint the same strokes larger:',
@@ -32,10 +34,10 @@ const TXT = {
     s_layout: 'Laying the picture out on a grid…',
     s_paint: 'Starting to paint…',
     s_ready: 'Ready. Drop a picture to start.',
-    s_laid: (i) => `Grid ${i.W} × ${i.H}, ${i.k} paints. Adjust the sliders and press Paint.`,
+    s_laid: (i) => `Grid ${i.W} × ${i.H}${i.n ? L('leaves', i) : ''}, ${i.k} paints. Adjust the sliders and press Paint.`,
     s_stopped: 'Stopped.', paint: '🖌 Paint', stop: '■ Stop',
     s_wait: 'Still loading, painting will start right after…',
-    s_grid: (i) => `Grid ${i.W} × ${i.H}, ${i.k} paints. Starting to paint…`,
+    s_grid: (i) => `Grid ${i.W} × ${i.H}${i.n ? L('leaves', i) : ''}, ${i.k} paints. Starting to paint…`,
     s_frame: (n, s) => `Painting: stroke ${n} · ${s} s`,
     s_done: (n, s, i) => `Done: ${n} strokes in ${s} s · grid ${i.W} × ${i.H}`,
     s_err: 'Something went wrong', s_open: 'Could not open this picture.',
@@ -47,6 +49,8 @@ const TXT = {
     private: 'Картинка не покидает ваш браузер: всё пишется прямо на вашем устройстве.',
     original: 'исходник', grid: 'пиксельная сетка', style: 'Манера', pixel: 'Пиксель', oil: 'Масло',
     cells: 'Размер сетки', coarse: 'Крупно', fine: 'Мелко',
+    smart: 'Умные клетки', even: 'Ровная сетка', bold: 'Крупнее', smartHint: 'Ровному — крупные мазки, деталям — мелкие кисти. 0 — выключено.',
+    leaves: (i) => `, собрана в ${i.n} клеток разного размера`,
     dice: '🎲 Бросить кости', diceTitle: 'Написать заново другой рукой (новый случайный сид)', save: 'Скачать PNG', saveTitle: 'Со светом рельефа: валики краски ловят свет',
     reset: '↺ Сначала', resetTitle: 'Убрать картинку и настройки, остановить письмо',
     saveFlat: 'PNG без света рельефа', openFull: 'открыть в полном размере', export: 'Переписать те же мазки крупнее:',
@@ -60,10 +64,10 @@ const TXT = {
     s_layout: 'Раскладываю картинку на клетки…',
     s_paint: 'Начинаю писать…',
     s_ready: 'Готово. Перетащите картинку, чтобы начать.',
-    s_laid: (i) => `Сетка ${i.W} × ${i.H}, ${i.k} красок. Настройте ползунки и нажмите «Писать».`,
+    s_laid: (i) => `Сетка ${i.W} × ${i.H}${i.n ? L('leaves', i) : ''}, ${i.k} красок. Настройте ползунки и нажмите «Писать».`,
     s_stopped: 'Остановлено.', paint: '🖌 Писать', stop: '■ Стоп',
     s_wait: 'Ещё загружаюсь, письмо начнётся сразу после…',
-    s_grid: (i) => `Сетка ${i.W} × ${i.H}, ${i.k} красок. Начинаю писать…`,
+    s_grid: (i) => `Сетка ${i.W} × ${i.H}${i.n ? L('leaves', i) : ''}, ${i.k} красок. Начинаю писать…`,
     s_frame: (n, s) => `Пишу: мазок ${n} · ${s} с`,
     s_done: (n, s, i) => `Готово: ${n} мазков за ${s} с · сетка ${i.W} × ${i.H}`,
     s_err: 'Что-то пошло не так', s_open: 'Не получилось открыть эту картинку.',
@@ -137,7 +141,7 @@ function onMsg(w, m) {
       view.width = i.W * кл; view.height = i.H * кл;      // холст письма; кадры и схема рисуются в него с масштабом
       showPng(m.png, true);
       setImg($('scheme'), m.png);
-      say(st.busy ? 's_grid' : 's_laid', [{ W: i.W, H: i.H, k: i['красок'] }], st.busy ? 0 : null);
+      say(st.busy ? 's_grid' : 's_laid', [{ W: i.W, H: i.H, k: i['красок'], n: i['листьев'] || 0 }], st.busy ? 0 : null);
       break;
     }
     case 'frame':
@@ -221,7 +225,7 @@ function run(paint) {
   setPainting(st.busy);
   if (paint) { $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = true; $('seedOut').textContent = st.seed; }
   hideFinal(); setExport(false);
-  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, t: +tIn.value, seed: st.seed, side: +sideIn.value, every: 10 };
+  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, seed: st.seed, side: +sideIn.value, every: 10 };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
   st.worker.postMessage(msg);
   if (!st.ready) say('s_wait');
@@ -268,6 +272,8 @@ drop.addEventListener('click', (e) => { if (!st.image && e.target === drop) $('f
 tIn.addEventListener('input', () => { $('tOut').textContent = (+tIn.value).toFixed(2); });
 nIn.addEventListener('input', () => { $('nOut').textContent = L('cellsVal', +nIn.value, +nIn.value === st.Nsug); });
 nIn.addEventListener('change', () => { st.N = +nIn.value; run(false); });
+gIn.addEventListener('input', () => { $('gOut').textContent = (+gIn.value).toFixed(2); });
+gIn.addEventListener('change', () => { if ((+gIn.value > 0) !== st.smartOn) { st.smartOn = +gIn.value > 0; st.N = 'авто'; } run(false); });
 sideIn.addEventListener('input', () => { $('sideOut').textContent = sideIn.value + ' px'; });
 $('dice').addEventListener('click', () => { st.seed = newSeed(); run(true); });
 $('paint').addEventListener('click', () => { if (st.busy) stop(); else run(true); });
@@ -275,7 +281,7 @@ function download(buf, suffix) {
   if (!buf) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([buf], { type: 'image/png' }));
-  a.download = `${st.name}_pixoil_N${st.N}_t${(+tIn.value).toFixed(2)}_${st.seed}${suffix}.png`;
+  a.download = `${st.name}_pixoil_N${st.N}${+gIn.value > 0 ? '_g' + (+gIn.value).toFixed(2) : ''}_t${(+tIn.value).toFixed(2)}_${st.seed}${suffix}.png`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('save').addEventListener('click', () => download(st.lastPng, ''));
