@@ -2,7 +2,7 @@
 
 **English** · [Русский](README.ru.md)
 
-**Pixel art, painted in oil.** A converter site: give it a picture and get it back as *pixoil art* — a pixel grid where every cell is laid down by a real oil-paint brush stroke (the [aibrush](aibrush/README.md) engine), with the brush loaded with several paints at once.
+**Pixel art, painted in oil.** A converter site: give it a picture and get it back as *pixoil art* — a pixel grid where every cell is laid down by a real oil-paint brush stroke (the [aibrush](https://github.com/neokrasav4ik/aibrush) engine), with the brush loaded with several paints at once.
 
 Everything runs **in your browser** (Python via [Pyodide](https://pyodide.org), a single thread in a Web Worker). Your picture is never uploaded: there is no server, just a static page on GitHub Pages.
 
@@ -23,7 +23,7 @@ picture ─▶ layout (py/раскладка/) ─▶ grid plan: paints, 1–3 t
 - `py/конвейер.py` — the glue: `разложить(path, N)` (layout) and `писать(t, seed, frame)` (paint) with live canvas frames.
 - `py/раскладка/` — lays a picture out on a grid (face detection: YuNet, MIT, in pure numpy).
 - `py/письмо/письмо4.py` — painting in "ribbons": a brush wider than a cell carries the paints of neighbouring cells.
-- `aibrush/` — the aibrush oil-painting engine (version in `aibrush/ВЕРСИЯ`), unmodified.
+- `aibrush/` — a copy of the [aibrush](https://github.com/neokrasav4ik/aibrush) oil-painting engine (version in `aibrush/ВЕРСИЯ`), unmodified.
 - `pyodide/` — the Pyodide 314.0.8 files we need (core, numpy, scipy, pillow, openblas).
 - `pack.zip` — the bundled Python for the browser. **After changing `py/` or `aibrush/`, rebuild it:** `python3 tools/build_pack.py` (and bump `V` in `app.js` and `?v=` in `index.html` so browsers don't keep a cached copy).
 

@@ -23,7 +23,10 @@ button { font: inherit; }
     linear-gradient(90deg, var(--acc) 50%, var(--acc2) 50%) 0 0 / 100% 50% no-repeat,
     linear-gradient(90deg, #2c2722 50%, var(--ink) 50%) 0 100% / 100% 50% no-repeat;
   border-radius: 3px; transform: rotate(-6deg); box-shadow: 0 0 0 2px #0004; }
-.tag { margin: 0; color: var(--mute); font-style: italic; }
+.tag { margin: 0; color: var(--mute); font-style: italic; flex: 1; }
+.lang { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.lang button { background: none; border: 0; color: var(--mute); padding: 4px 9px; cursor: pointer; font-size: 13px; letter-spacing: .05em; }
+.lang button.on { background: #ffffff14; color: var(--ink); }
 
 main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; padding: 12px 24px 32px; align-items: start; }
 @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); padding: 8px 16px 24px; } .top { padding: 14px 16px 4px; } }
@@ -54,6 +57,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; pa
 .thumbs figcaption { font-size: 12px; color: var(--mute); text-align: center; margin-top: 4px; }
 
 .ctl { display: block; }
+.ctl .name { display: block; font-size: 15px; margin-bottom: 2px; }
 .ctl .row { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 14px; color: var(--mute); }
 .ctl .row > :last-child { text-align: right; }
 .ctl output { color: var(--ink); font-variant-numeric: tabular-nums; }

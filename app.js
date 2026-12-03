@@ -1,26 +1,91 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '1';
+const V = '2';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
 const tIn = $('t'), nIn = $('n'), sideIn = $('side');
 
 const st = {
   worker: null, ready: false, busy: false, job: 0, sentImageTo: null,
-  image: null, imageId: 0, N: 'авто', seed: newSeed(), lastPng: null, name: 'pixoil',
+  image: null, imageId: 0, N: 'авто', Nsug: null, seed: newSeed(), lastPng: null, name: 'pixoil',
   t0: 0, total: 0,
 };
+
+
+// ---------- языки ----------
+const TXT = {
+  en: {
+    tag: 'pixel art, painted in oil',
+    dropTitle: 'Drop a picture here', or: 'or', choose: 'choose a file', paste: ', paste one (Ctrl+V), or', sample: 'try a sample',
+    private: 'Your picture never leaves your browser: everything is painted right on your device.',
+    original: 'original', grid: 'pixel grid', style: 'Style', pixel: 'Pixel', oil: 'Oil',
+    cells: 'Grid size', coarse: 'Coarse', fine: 'Fine',
+    dice: '🎲 Roll the dice', diceTitle: 'Same picture, a different hand', save: 'Download PNG',
+    more: 'More settings', canvas: 'Canvas size', canvasHint: 'A smaller canvas paints faster.', seed: 'Seed:',
+    about: 'Painted by the <a href="https://github.com/neokrasav4ik/aibrush">aibrush</a> oil-painting engine, running right in your browser. The first visit downloads about 45 MB; after that it loads from cache. Open source on <a href="https://github.com/neokrasav4ik/pixoil.art">GitHub</a> (AGPL-3.0).',
+    s_pyodide: 'Starting Python in your browser…',
+    s_packages: 'Loading the paint engine (about 45 MB on the first visit)…',
+    s_engine: 'Setting out the paints…',
+    s_layout: 'Laying the picture out on a grid…',
+    s_paint: 'Starting to paint…',
+    s_ready: 'Ready. Drop a picture to start.',
+    s_wait: 'Still loading, painting will start right after…',
+    s_grid: (i) => `Grid ${i.W} × ${i.H}, ${i.k} paints. Starting to paint…`,
+    s_frame: (n, s) => `Painting: stroke ${n} · ${s} s`,
+    s_done: (n, s, i) => `Done: ${n} strokes in ${s} s · grid ${i.W} × ${i.H}`,
+    s_err: 'Something went wrong', s_open: 'Could not open this picture.',
+    cellsVal: (n, tip) => `${n} cells` + (tip ? ' · suggested' : ''), auto: 'auto',
+  },
+  ru: {
+    tag: 'пиксель-арт, написанный маслом',
+    dropTitle: 'Перетащите картинку сюда', or: 'или', choose: 'выберите файл', paste: ', вставьте из буфера (Ctrl+V) или', sample: 'возьмите пример',
+    private: 'Картинка не покидает ваш браузер: всё пишется прямо на вашем устройстве.',
+    original: 'исходник', grid: 'пиксельная сетка', style: 'Манера', pixel: 'Пиксель', oil: 'Масло',
+    cells: 'Размер сетки', coarse: 'Крупно', fine: 'Мелко',
+    dice: '🎲 Бросить кости', diceTitle: 'Та же картинка, другая рука', save: 'Скачать PNG',
+    more: 'Ещё настройки', canvas: 'Размер холста', canvasHint: 'Чем меньше холст, тем быстрее письмо.', seed: 'Сид:',
+    about: 'Пишет движок масляной живописи <a href="https://github.com/neokrasav4ik/aibrush">aibrush</a> прямо в вашем браузере. Первый заход скачивает около 45 МБ, дальше всё берётся из кэша. Открытый код на <a href="https://github.com/neokrasav4ik/pixoil.art">GitHub</a> (AGPL-3.0).',
+    s_pyodide: 'Запускаю Python в браузере…',
+    s_packages: 'Загружаю движок живописи (около 45 МБ при первом заходе)…',
+    s_engine: 'Раскладываю краски…',
+    s_layout: 'Раскладываю картинку на клетки…',
+    s_paint: 'Начинаю писать…',
+    s_ready: 'Готово. Перетащите картинку, чтобы начать.',
+    s_wait: 'Ещё загружаюсь, письмо начнётся сразу после…',
+    s_grid: (i) => `Сетка ${i.W} × ${i.H}, ${i.k} красок. Начинаю писать…`,
+    s_frame: (n, s) => `Пишу: мазок ${n} · ${s} с`,
+    s_done: (n, s, i) => `Готово: ${n} мазков за ${s} с · сетка ${i.W} × ${i.H}`,
+    s_err: 'Что-то пошло не так', s_open: 'Не получилось открыть эту картинку.',
+    cellsVal: (n, tip) => `${n} клеток` + (tip ? ' · совет' : ''), auto: 'авто',
+  },
+};
+let lang = 'en';
+try { const q = new URLSearchParams(location.search).get('lang'); lang = (q || localStorage.getItem('pixoil-lang') || 'en') === 'ru' ? 'ru' : 'en'; } catch (e) {}
+const L = (k, ...a) => { const v = TXT[lang][k]; return typeof v === 'function' ? v(...a) : v; };
+let lastStatus = null;   // [ключ, аргументы, доля] — чтобы перевести статус при смене языка
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = L(e.dataset.t); });
+  document.querySelectorAll('[data-t-html]').forEach(e => { e.innerHTML = L(e.dataset.tHtml); });
+  document.querySelectorAll('[data-t-title]').forEach(e => { e.title = L(e.dataset.tTitle); });
+  document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+  showN();
+  if (lastStatus) say(...lastStatus);
+}
+document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => {
+  lang = b.dataset.lang; try { localStorage.setItem('pixoil-lang', lang); } catch (e) {}
+  applyLang();
+}));
+function showN() {
+  const o = $('nOut');
+  if (st.N === 'авто') o.textContent = st.image ? L('auto') : '—';
+  else o.textContent = L('cellsVal', st.N, st.N === st.Nsug);
+}
 
 function newSeed() { return 1 + Math.floor(Math.random() * 1e6); }
 
 // ---------- статус ----------
-const СТАДИИ = {
-  pyodide: 'запускаю Python в браузере…',
-  packages: 'гружу numpy, scipy, pillow и движок (первый раз ~45 МБ)…',
-  engine: 'раскладываю краски по столу…',
-  layout: 'раскладываю картинку на клетки…',
-  paint: 'начинаю писать…',
-};
-function status(html, frac) {
+function say(key, args, frac, err) {
+  lastStatus = [key, args, frac, err];
   const s = $('status');
   s.innerHTML = '';
   if (frac != null) {
@@ -28,7 +93,10 @@ function status(html, frac) {
     const i = document.createElement('i'); i.style.width = Math.round(100 * Math.min(1, frac)) + '%';
     bar.appendChild(i); s.appendChild(bar);
   }
-  const t = document.createElement('span'); t.innerHTML = html; s.appendChild(t);
+  const t = document.createElement('span');
+  t.textContent = L(key, ...(args || [])) + (err ? ': ' + err : '');
+  if (err || key === 's_open') t.className = 'err';
+  s.appendChild(t);
 }
 
 // ---------- воркер ----------
@@ -36,7 +104,7 @@ function makeWorker() {
   const w = new Worker('worker.js?v=' + V, { type: 'module' });
   st.worker = w; st.ready = false; st.sentImageTo = null;
   w.onmessage = (e) => onMsg(w, e.data);
-  w.onerror = (e) => { if (w === st.worker) status('<span class="err">ошибка воркера: ' + (e.message || e) + '</span>'); };
+  w.onerror = (e) => { if (w === st.worker) say('s_err', [], null, String(e.message || e)); };
 }
 
 function onMsg(w, m) {
@@ -44,26 +112,26 @@ function onMsg(w, m) {
   if (m.job != null && m.job !== st.job) return;
   switch (m.type) {
     case 'stage':
-      if (st.image || m.stage === 'pyodide' || m.stage === 'packages') status(СТАДИИ[m.stage] || m.stage);
+      if (st.image || m.stage === 'pyodide' || m.stage === 'packages') say('s_' + m.stage);
       break;
     case 'ready':
       st.ready = true;
-      if (!st.image) status('готово: дайте картинку');
+      if (!st.image) say('s_ready');
       break;
     case 'layout': {
       const i = m.info;
-      st.N = i.N; nIn.value = i.N; $('nOut').textContent = i.N + (i.N === i['N_совет'] ? ' (совет)' : '');
+      st.N = i.N; st.Nsug = i['N_совет']; nIn.value = i.N; showN();
       const кл = Math.max(8, Math.round(+sideIn.value / Math.max(i.W, i.H)));
       view.width = i.W * кл; view.height = i.H * кл;      // холст письма; кадры и схема рисуются в него с масштабом
       showPng(m.png, true);
       setImg($('scheme'), m.png);
-      status(`сетка ${i.W}×${i.H}, ${i['красок']} красок · начинаю писать…`, 0);
+      say('s_grid', [{ W: i.W, H: i.H, k: i['красок'] }], 0);
       break;
     }
     case 'frame':
       st.total = m.total;
       showPng(m.png);
-      status(`пишу: мазок ${m.n} · ${secs()} с`, m.n / Math.max(m.total, m.n * 1.1));
+      say('s_frame', [m.n, secs()], m.n / Math.max(m.total, m.n * 1.1));
       break;
     case 'done': {
       st.busy = false;
@@ -71,12 +139,12 @@ function onMsg(w, m) {
       st.lastPng = m.png;
       $('save').disabled = false;
       const i = m.info;
-      status(`готово: ${i['мазков']} мазков, ${secs()} с · сетка ${i.W}×${i.H}, t ${(+i.t).toFixed(2)}`);
+      say('s_done', [i['мазков'], secs(), { W: i.W, H: i.H }]);
       break;
     }
     case 'error':
       st.busy = false;
-      status('<span class="err">ошибка (' + m.where + '): ' + escapeHtml(m.message).slice(0, 600) + '</span>');
+      say('s_err', [], null, String(m.message).slice(0, 400));
       console.error(m);
       break;
   }
@@ -110,14 +178,14 @@ function run() {
   const msg = { cmd: 'run', job: st.job, imageId: st.imageId, N: st.N, t: +tIn.value, seed: st.seed, side: +sideIn.value, every: 10 };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
   st.worker.postMessage(msg);
-  if (!st.ready) status('Python ещё грузится, письмо начнётся сразу после…');
+  if (!st.ready) say('s_wait');
 }
 
 // ---------- вход картинки ----------
 async function takeFile(file) {
   if (!file || !/^image\//.test(file.type || 'image/')) return;
   let bmp;
-  try { bmp = await createImageBitmap(file); } catch (e) { status('<span class="err">не получилось открыть картинку</span>'); return; }
+  try { bmp = await createImageBitmap(file); } catch (e) { say('s_open'); return; }
   const MAX = 1600, k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
@@ -126,7 +194,7 @@ async function takeFile(file) {
   st.image = await blob.arrayBuffer();
   st.imageId++; st.N = 'авто'; st.seed = newSeed();
   st.name = (file.name || 'pixoil').replace(/\.[^.]+$/, '') || 'pixoil';
-  $('nOut').textContent = 'авто';
+  showN();
   setImg($('src'), st.image); $('scheme').removeAttribute('src');
   document.body.classList.add('has-image');
   view.width = 1; view.height = 1;
@@ -136,7 +204,7 @@ async function takeFile(file) {
 $('file').addEventListener('change', (e) => takeFile(e.target.files[0]));
 $('sample').addEventListener('click', async () => {
   const r = await fetch('sample.png'); const b = await r.blob();
-  takeFile(new File([b], 'pixoil-пример.png', { type: 'image/png' }));
+  takeFile(new File([b], 'pixoil-sample.png', { type: 'image/png' }));
 });
 const drop = $('drop');
 ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
@@ -152,9 +220,9 @@ drop.addEventListener('click', (e) => { if (!st.image && e.target === drop) $('f
 // ---------- ручки ----------
 tIn.addEventListener('input', () => { $('tOut').textContent = (+tIn.value).toFixed(2); });
 tIn.addEventListener('change', run);
-nIn.addEventListener('input', () => { $('nOut').textContent = nIn.value; });
+nIn.addEventListener('input', () => { $('nOut').textContent = L('cellsVal', +nIn.value, +nIn.value === st.Nsug); });
 nIn.addEventListener('change', () => { st.N = +nIn.value; run(); });
-sideIn.addEventListener('input', () => { $('sideOut').textContent = sideIn.value; });
+sideIn.addEventListener('input', () => { $('sideOut').textContent = sideIn.value + ' px'; });
 sideIn.addEventListener('change', run);
 $('dice').addEventListener('click', () => { st.seed = newSeed(); run(); });
 $('save').addEventListener('click', () => {
@@ -165,4 +233,5 @@ $('save').addEventListener('click', () => {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 });
 
+applyLang();
 makeWorker();
