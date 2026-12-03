@@ -79,3 +79,6 @@ button:disabled { opacity: .45; cursor: default; }
 .more[open] summary { margin-bottom: 8px; }
 .about { margin: 0; }
 code { font-size: 12px; }
+
+.reset { background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.reset:hover { background: #ffffff14; }

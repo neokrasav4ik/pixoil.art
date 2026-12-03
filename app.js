@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '5';
+const V = '6';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
 const tIn = $('t'), nIn = $('n'), sideIn = $('side');
@@ -20,6 +20,7 @@ const TXT = {
     original: 'original', grid: 'pixel grid', style: 'Style', pixel: 'Pixel', oil: 'Oil',
     cells: 'Grid size', coarse: 'Coarse', fine: 'Fine',
     dice: '🎲 Roll the dice', diceTitle: 'Paint again with a different hand (new random seed)', save: 'Download PNG', saveTitle: 'With relief light: the paint ridges catch the light',
+    reset: '↺ Start over', resetTitle: 'Clear the picture and settings, stop painting',
     saveFlat: 'PNG without relief light', openFull: 'open full size', export: 'Paint the same strokes larger:',
     s_xprog: (k, s) => `Repainting at ×${k}: ${s} s (×2 takes about 5–10 min, ×3 about 15–20 min)`,
     s_xdone: (i, s) => `Large version ready: ${i.W} × ${i.H}, ${s} s`,
@@ -47,6 +48,7 @@ const TXT = {
     original: 'исходник', grid: 'пиксельная сетка', style: 'Манера', pixel: 'Пиксель', oil: 'Масло',
     cells: 'Размер сетки', coarse: 'Крупно', fine: 'Мелко',
     dice: '🎲 Бросить кости', diceTitle: 'Написать заново другой рукой (новый случайный сид)', save: 'Скачать PNG', saveTitle: 'Со светом рельефа: валики краски ловят свет',
+    reset: '↺ Сначала', resetTitle: 'Убрать картинку и настройки, остановить письмо',
     saveFlat: 'PNG без света рельефа', openFull: 'открыть в полном размере', export: 'Переписать те же мазки крупнее:',
     s_xprog: (k, s) => `Переписываю в ×${k}: ${s} с (×2 — около 5–10 мин, ×3 — около 15–20 мин)`,
     s_xdone: (i, s) => `Большая версия готова: ${i.W} × ${i.H}, ${s} с`,
@@ -240,7 +242,7 @@ async function takeFile(file) {
   st.name = (file.name || 'pixoil').replace(/\.[^.]+$/, '') || 'pixoil';
   showN();
   setImg($('src'), st.image); $('scheme').removeAttribute('src');
-  document.body.classList.add('has-image');
+  document.body.classList.add('has-image'); $('reset').hidden = false;
   view.width = 1; view.height = 1;
   st.lastPng = st.lastFlat = null; $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = true;
   run(false);
@@ -287,6 +289,23 @@ document.querySelectorAll('.xp').forEach(b => b.addEventListener('click', () => 
   st.worker.postMessage({ cmd: 'export', job: st.job, k: st.xk });
 }));
 $('openFull').addEventListener('click', () => { if ($('final').src) window.open($('final').src, '_blank'); });
+
+// ---------- сброс: без перезагрузки страницы ----------
+$('reset').addEventListener('click', () => {
+  if (st.busy) makeWorker();                // идёт письмо — останавливаем (Python поднимется из кэша)
+  st.busy = false; st.job++; st.image = null; st.imageId++; st.N = 'авто'; st.Nsug = null; st.seed = newSeed();
+  st.lastPng = st.lastFlat = null; st.painted = null;
+  tIn.value = 0.5; $('tOut').textContent = '0.50';
+  sideIn.value = 1280; $('sideOut').textContent = '1280 px'; $('seedOut').textContent = '—';
+  hideFinal(); setExport(false); setPainting(false);
+  ['src', 'scheme', 'final'].forEach(id => { const i = $(id); if (i.src) URL.revokeObjectURL(i.src); i.removeAttribute('src'); });
+  $('save').disabled = $('saveFlat').disabled = $('openFull').disabled = true;
+  $('file').value = '';
+  view.width = 1; view.height = 1;
+  document.body.classList.remove('has-image'); $('reset').hidden = true;
+  showN(); lastStatus = null;
+  say(st.ready ? 's_ready' : 's_pyodide');
+});
 
 applyLang();
 makeWorker();
