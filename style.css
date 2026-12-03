@@ -82,3 +82,6 @@ code { font-size: 12px; }
 
 .reset { background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); padding: 4px 10px; cursor: pointer; font-size: 13px; }
 .reset:hover { background: #ffffff14; }
+
+/* невидимое поле под курсором для «Вставить» в меню правой кнопки */
+.paste-catcher { position: fixed; width: 24px; height: 24px; opacity: 0; z-index: 9999; overflow: hidden; caret-color: transparent; outline: none; color: transparent; }
