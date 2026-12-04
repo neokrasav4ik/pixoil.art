@@ -164,6 +164,9 @@ async function писать_маслом(m, K, сторона_) {
 function сколько_маляров(m) {
   if (m.workers > 0) return Math.min(8, m.workers);
   const ядер = m.cores || 2, память = m.mem || 0;
+  // телефоны и планшеты: Safari на iOS сбрасывает страницу уже на двух малярах (память вкладки), Android — по памяти
+  if (m.mobile === 'ios') return 1;
+  if (m.mobile === 'android') return память >= 8 && ядер >= 6 ? 2 : 1;
   let K = Math.max(1, Math.min(8, ядер - 1));
   if (ядер <= 2) K = 1;
   if (память && память <= 4) K = Math.min(K, 2);
