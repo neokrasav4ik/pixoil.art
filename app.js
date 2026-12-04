@@ -1,8 +1,10 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '21';
+const V = '22';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
 const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k'), pIn = $('p'), dIn = $('d');
+// телефон или планшет: у вкладки мало памяти, несколько маляров (у каждого свой Python и холст) её роняют — «авто» берёт меньше
+const MOBILE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'ios' : (/Android/.test(navigator.userAgent) ? 'android' : '');
 const sideVal = () => (+sideIn.value < 640 ? 0 : +sideIn.value);      // 0 — авто: холст подбирается по сетке
 function showSide(real) { $('sideOut').textContent = sideVal() ? sideVal() + ' px' : L('auto') + (real ? ' · ' + real + ' px' : ''); }
 function showW() { $('wOut').textContent = +$('w').value ? $('w').value : L('auto'); }
@@ -276,7 +278,7 @@ function run(paint) {
   if (paint || !hasPainting()) { hideFinal(); setExport(false); }   // одна сетка — готовую картину не трогаем
   if (paint) markStale(false);
   const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, p: +pIn.value, d: +dIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
-    cores: navigator.hardwareConcurrency || 2, mem: navigator.deviceMemory || 0, workers: +$('w').value };
+    cores: navigator.hardwareConcurrency || 2, mem: navigator.deviceMemory || 0, mobile: MOBILE, workers: +$('w').value };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
   st.worker.postMessage(msg);
   if (!st.ready) say('s_wait');
