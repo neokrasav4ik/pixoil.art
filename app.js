@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '22';
+const V = '23';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), ctx = view.getContext('2d');
 const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k'), pIn = $('p'), dIn = $('d');
@@ -32,6 +32,7 @@ const TXT = {
     tipDetail: 'How much of the picture gets a fine pass on top of the cell painting: small shapes (twigs, grass, hair, lettering) are taken from the picture at canvas resolution and painted with a wide brush through masking tape, colour by colour. 0: no fine pass, the painting is as before. Higher: more of the picture gets it, starting where the cell painting is furthest from the original. Works on fine grids (cells under 16 px on the canvas) and takes extra time, up to about as long again at the far right. It changes only the painting.',
     tipImpasto: 'How thick the paint is. Left: thin, fluid paint, the brush marks close up into a smooth surface. Right: thick paint laid on heavily, with bristle ridges, raised edges and blobs where the brush stops. It changes only the painting, not the grid.',
     tipStyle: 'How the brush treats the grid. Left: strokes stay inside their cells and the pixel grid shows. Right: strokes get longer and looser, follow the shapes and cross cell borders. It changes only the painting, not the grid.',
+    detailNote: 'Off: with large cells and the stroke "By cells" the picture is pixel-like, and Detail would paint it over. Move Stroke to the right or make the grid finer.',
     tipCells: 'How many cells fit along the long side of the picture. Fewer: big cells, a bolder and more general picture. More: small cells, more detail, slower painting. "suggested" is the value picked for this picture.',
     tipSmart: 'Merges similar neighbouring cells into bigger ones: flat areas get big strokes, details keep small brushes. Further right merges more boldly. 0 turns it off: an even grid.',
     tipCanvas: 'Size of the painting in pixels. A smaller canvas paints faster; a bigger one needs more memory. Leftmost is auto: picked from the grid.',
@@ -82,6 +83,7 @@ const TXT = {
     reset: '↺ Сначала', resetTitle: 'Убрать картинку и настройки, остановить письмо',
     saveFlat: 'PNG без света рельефа', export: 'Переписать те же мазки крупнее:',
     s_xprog: (k, s) => `Переписываю в ×${k}: ${s} с (×2 — около 5–10 мин, ×3 — около 15–20 мин)`,
+    detailNote: 'Выключено: при крупной клетке и мазке «по клеткам» картина пиксельная, а детализация её перепишет. Сдвиньте «Мазок» вправо или сделайте сетку мельче.',
     s_xdone: (i, s) => `Большая версия готова: ${i.W} × ${i.H}, ${s} с`,
     workers: 'Маляров сразу', tipWorkers: 'Большие сетки пишут несколько воркеров рядом, по одному на ядро процессора; картина выходит точно та же. Крайнее левое — авто: по устройству.',
     more: 'Ещё настройки', canvas: 'Размер холста', paints: 'Красок в палитре', seed: 'Сид:',
@@ -168,7 +170,7 @@ function onMsg(w, m) {
       const i = m.info;
       st.N = i.N; st.Nsug = i['N_совет']; nIn.value = i.N; showN();
       const кл = i['кл'] || Math.max(8, Math.round((sideVal() || 1280) / Math.max(i.W, i.H)));
-      st.mode = i['режим']; st.sideReal = i['сторона']; st.kReal = i['красок']; showSide(st.sideReal); showK(st.kReal);
+      st.mode = i['режим']; st.sideReal = i['сторона']; st.kReal = i['красок']; showSide(st.sideReal); showK(st.kReal); syncDetail();
       view.width = i.W * кл; view.height = i.H * кл;      // холст письма; кадры и схема рисуются в него с масштабом
       st.schemePng = m.png;
       setImg($('scheme'), m.png);
@@ -277,7 +279,7 @@ function run(paint) {
   if (paint) { st.paintedImage = st.imageId; $('save').disabled = $('saveFlat').disabled = true; $('seedOut').textContent = st.seed; }
   if (paint || !hasPainting()) { hideFinal(); setExport(false); }   // одна сетка — готовую картину не трогаем
   if (paint) markStale(false);
-  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, p: +pIn.value, d: +dIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
+  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, p: +pIn.value, d: dVal(), seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
     cores: navigator.hardwareConcurrency || 2, mem: navigator.deviceMemory || 0, mobile: MOBILE, workers: +$('w').value };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
   st.worker.postMessage(msg);
@@ -347,6 +349,15 @@ drop.addEventListener('click', (e) => { if (!st.image && e.target === drop) $('f
 // Письмо начинается только по «Писать» (и «Другой сид»). Ползунок сетки сразу перестраивает сетку: до письма — в поле,
 // после письма — в миниатюре «пиксельная сетка», а готовая картина остаётся в поле с пометкой «устарела» до «Писать».
 // Во время письма ползунки письмо не трогают: новая сетка покажется, когда оно закончится.
+// «Детализация» гаснет, когда картина пиксельная: крупная клетка (письмо не «масло») и мазок «по клеткам» (t < 0,3).
+// Иначе любой сдвиг ползунка заменил бы письмо по клеткам письмом «масло» и переписал картину по фото.
+function detailOff() { return !!st.mode && st.mode !== 'масло' && +tIn.value < 0.3; }
+function dVal() { return detailOff() ? 0 : +dIn.value; }
+function syncDetail() {
+  const off = detailOff();
+  dIn.disabled = off; dIn.closest('.ctl').classList.toggle('off', off); $('dNote').hidden = !off;
+  $('dOut').textContent = dVal().toFixed(2);
+}
 function hasPainting() { return !st.busy && !!st.lastPng && st.paintedImage === st.imageId; }
 function markStale(on = true) {
   st.stale = on && hasPainting();
@@ -358,7 +369,7 @@ function again() {
   if (st.busy) { st.pending = true; return; }
   markStale(); run(false);
 }
-tIn.addEventListener('input', () => { $('tOut').textContent = (+tIn.value).toFixed(2); });
+tIn.addEventListener('input', () => { $('tOut').textContent = (+tIn.value).toFixed(2); syncDetail(); });
 tIn.addEventListener('change', () => {          // «Мазок» сетку не меняет — только напомнить про «Писать»
   if (st.busy) st.pending = true;
   else if (hasPainting()) { markStale(); say('s_stale'); }
@@ -396,7 +407,7 @@ function download(buf, suffix) {
   if (!buf) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([buf], { type: 'image/png' }));
-  a.download = `${st.name}_pixoil_N${st.N}${+gIn.value > 0 ? '_g' + (+gIn.value).toFixed(2) : ''}_t${(+tIn.value).toFixed(2)}_p${(+pIn.value).toFixed(2)}${+dIn.value > 0 ? '_d' + (+dIn.value).toFixed(2) : ''}_${st.seed}${suffix}.png`;
+  a.download = `${st.name}_pixoil_N${st.N}${+gIn.value > 0 ? '_g' + (+gIn.value).toFixed(2) : ''}_t${(+tIn.value).toFixed(2)}_p${(+pIn.value).toFixed(2)}${dVal() > 0 ? '_d' + dVal().toFixed(2) : ''}_${st.seed}${suffix}.png`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('save').addEventListener('click', () => download(st.lastPng, ''));
@@ -430,7 +441,7 @@ $('reset').addEventListener('click', () => {
   st.lastPng = st.lastFlat = null; st.painted = null; st.pending = false; st.schemePng = null; markStale(false);
   tIn.value = 0.75; $('tOut').textContent = '0.75';
   pIn.value = 0.35; $('pOut').textContent = '0.35';
-  dIn.value = 0; $('dOut').textContent = '0.00';
+  dIn.value = 0; $('dOut').textContent = '0.00'; st.mode = null; syncDetail();
   gIn.value = 0.3; $('gOut').textContent = '0.30'; st.smartOn = true;
   sideIn.value = 480; showSide(); kIn.value = 0; showK(); $('w').value = 0; showW(); $('seedOut').textContent = '—';
   hideFinal(); setExport(false); setPainting(false);
