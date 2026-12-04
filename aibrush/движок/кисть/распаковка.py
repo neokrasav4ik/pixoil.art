@@ -19,6 +19,13 @@ import pickle
 
 import numpy as np
 
+from .слой import Ряд
+from .инструмент import Кисть, Загрузка, _Краски
+from .краска import Краска
+from .палитра import Замес
+from .плитки import Плитки
+from .путь import Ход
+
 
 class Чужое(ValueError):
     """В pickle с диска — имя или действие, которых движок в вариант не пишет."""
@@ -33,14 +40,8 @@ def _таблицы():
     if _ТАБЛИЦЫ is not None:
         return _ТАБЛИЦЫ
     import collections
-    from .инструмент import Кисть, Загрузка, _Краски
-    from .краска import Краска
     from .однообразие import Однообразие
     from .ответ import Ответ
-    from .палитра import Замес
-    from .плитки import Плитки
-    from .путь import Ход
-    from .холст import Ряд
     try:
         from numpy._core import multiarray as М, numeric as Ч
         ядро = ('numpy._core', 'numpy.core')
