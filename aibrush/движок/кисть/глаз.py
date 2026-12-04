@@ -12,90 +12,11 @@ import os
 import numpy as np
 
 from .краска import из_линейного
+from .цвета import _M1, _M2, _lin, _srgb, oklab, из_oklab, _L, _из_L, светлота, цвет, лцх, шестн, разность_цветов
+from .слой import ШКАЛА_ТОЛЩИНЫ_ММ
+from .слой import Ряд
 
-# OKLab (Б. Оттоссон, 2020): линейный sRGB -> LMS -> корень кубический -> Lab
-_M1 = np.array([[0.4122214708, 0.5363325363, 0.0514459929],
-                [0.2119034982, 0.6806995451, 0.1073969566],
-                [0.0883024619, 0.2817188376, 0.6299787005]])
-_M2 = np.array([[0.2104542553, 0.7936177850, -0.0040720468],
-                [1.9779984951, -2.4285922050, 0.4505937099],
-                [0.0259040371, 0.7827717662, -0.8086757660]])
-_M1i, _M2i = np.linalg.inv(_M1), np.linalg.inv(_M2)
 СЕРЫЙ_ВНЕ = 128                       # взгляд: место рядом, где образца нет
-
-
-def _lin(c):
-    c = np.asarray(c, np.float64) / 255.0
-    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-
-
-def _srgb(l):
-    l = np.clip(np.asarray(l, np.float64), 0.0, 1.0)
-    return 255.0 * np.where(l <= 0.0031308, 12.92 * l, 1.055 * l ** (1 / 2.4) - 0.055)
-
-
-def oklab(rgb):
-    """sRGB 0–255 (…, 3) -> OKLab (…, 3): L 0–1, a, b."""
-    return np.cbrt(_lin(rgb) @ _M1.T) @ _M2.T
-
-
-def из_oklab(lab):
-    """OKLab (…, 3) -> sRGB 0–255 (…, 3), float, обрезано в 0–255."""
-    return _srgb((np.asarray(lab, np.float64) @ _M2i.T) ** 3 @ _M1i.T)
-
-
-def _L(lab_L):
-    """L OKLab (0–1) -> L серой шкалы 0–255."""
-    return _srgb(np.asarray(lab_L, np.float64) ** 3)
-
-
-def _из_L(L):
-    """L серой шкалы 0–255 -> L OKLab 0–1."""
-    return np.cbrt(_lin(L))
-
-
-def светлота(rgb):
-    """L серой шкалы: светлота OKLab цвета sRGB 0–255 (…, 3), выраженная серым sRGB 0–255 (серый (v, v, v) — L = v)."""
-    return _L(oklab(rgb)[..., 0])
-
-
-def цвет(L, C, h):
-    """Цвет из L серой шкалы 0–255, хромы C OKLab и тона h (градусы, 0 — к красному, 90 — к жёлтому) -> sRGB.
-    Числа — кортеж (r, g, b) целых 0–255 (годится в `мазок`); массивы — float (…, 3). `цвет(246, 0.034, 72)` —
-    (255, 243, 222), #fff3de. Вне охвата sRGB — обрезано в 0–255. Обратно — `лцх`."""
-    скаляр = all(np.ndim(v) == 0 for v in (L, C, h))
-    L, C, h = (np.asarray(v, np.float64) for v in (L, C, h))
-    lab = np.stack(np.broadcast_arrays(_из_L(L), C * np.cos(np.radians(h)), C * np.sin(np.radians(h))), -1)
-    rgb = из_oklab(lab)
-    return tuple(int(v) for v in np.round(rgb)) if скаляр else rgb
-
-
-def лцх(rgb):
-    """sRGB 0–255 -> (L, C, h): L серой шкалы 0–255, хрома OKLab, тон в градусах 0–360. Обратное к `цвет`.
-    Для массива (…, 3) — три массива."""
-    lab = oklab(rgb)
-    L, C = светлота(rgb), np.hypot(lab[..., 1], lab[..., 2])
-    h = np.where(C < 1e-6, 0.0, np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360.0)
-    if np.ndim(L) == 0:
-        return round(float(L), 2), round(float(C), 4), round(float(h), 1)
-    return L, C, h
-
-
-def шестн(rgb):
-    """sRGB 0–255 -> '#rrggbb'."""
-    return '#%02x%02x%02x' % tuple(int(v) for v in np.clip(np.round(np.asarray(rgb, np.float64)), 0, 255))
-
-
-def разность_цветов(a, b):
-    """Разность двух цветов sRGB 0–255 (или массивов): dL = L(a) − L(b) в серой шкале; da, db — в плоскости a, b
-    OKLab; dab — длина (da, db). Числа — словарь {'dL', 'da', 'db', 'dab'}."""
-    la, lb = oklab(a), oklab(b)
-    dL = светлота(a) - светлота(b)
-    da, db = la[..., 1] - lb[..., 1], la[..., 2] - lb[..., 2]
-    if np.ndim(dL) == 0:
-        return {'dL': round(float(dL), 2), 'da': round(float(da), 4), 'db': round(float(db), 4),
-                'dab': round(float(np.hypot(da, db)), 4)}
-    return {'dL': dL, 'da': da, 'db': db, 'dab': np.hypot(da, db)}
 
 
 # ---------------------------------------------------------------- холст и цель в sRGB
@@ -124,7 +45,8 @@ def _загрузить(путь):
     ключ = (os.path.abspath(путь), os.path.getmtime(путь))
     if ключ not in _КЭШ:
         if путь.endswith('.npz'):
-            from .холст import Холст
+            from .чистый import класс_холста
+            Холст = класс_холста()
             что = Холст.загрузить(путь, ядра=1)
         else:
             from PIL import Image
@@ -139,7 +61,8 @@ def _загрузить(путь):
 def _цель(цель, рамка, свет, сила=None, вне=None):
     """Цель на рамке холста -> sRGB 0–255 float64 (В, Ш, 3). вне=None — цель меньше рамки: ValueError;
     вне=число — недостающее этим серым."""
-    from .холст import Холст
+    from .чистый import класс_холста
+    Холст = класс_холста()
     x0, y0, x1, y1 = рамка
     if isinstance(цель, (str, os.PathLike)):
         цель = _загрузить(цель)
@@ -430,7 +353,8 @@ def без_слоёв(х, без=None, до=None):
         if и not in имена:
             raise KeyError(f'глаз: слоя {и!r} нет (слои снизу вверх: {имена})')
     оставить = имена[:имена.index(до)] if до is not None else имена
-    from .холст import Холст
+    from .чистый import класс_холста
+    Холст = класс_холста()
     в = object.__new__(Холст)
     в.__dict__.update(х.__dict__)
     в.__dict__.update(_слои={и: х.слои[и] for и in оставить if и not in без}, _ядра=None, _ядер=1, журнал=None, _снимки=[],
@@ -635,11 +559,10 @@ def _ч(v, n=1):
 
 def легенда_толщины(путь, п16, наиб_мм, выше, что):
     """М-10 (в): `<имя>.легенда.png` рядом с картой толщины `путь` — та же карта 8 бит той же абсолютной шкалой (0 —
-    чёрный, `холст.ШКАЛА_ТОЛЩИНЫ_ММ` и толще — белый, одна на все холсты; серый — корень доли шкалы, чтобы тонкое
+    чёрный, `слой.ШКАЛА_ТОЛЩИНЫ_ММ` и толще — белый, одна на все холсты; серый — корень доли шкалы, чтобы тонкое
     0,05–0,2 мм было различимо) и под ней полоса шкалы с подписями в мм,
     доля места толще шкалы и наибольшая толщина. Ответ — путь легенды."""
     from PIL import Image, ImageDraw
-    from .холст import ШКАЛА_ТОЛЩИНЫ_ММ
     в, ш = п16.shape[:2]
     карта = (np.sqrt(п16.astype(np.float64) / 65535.0) * 255.0 + 0.5).astype(np.uint8)   # корень: тонкое различимо
     шп = max(12, min(22, ш // 40))
@@ -668,6 +591,49 @@ def легенда_толщины(путь, п16, наиб_мм, выше, чт�
     куда = os.path.splitext(os.fspath(путь))[0] + '.легенда.png'
     лист.save(куда)
     return куда
+
+
+def _панель_цели(k, lo, nx, ny, массивы, панели, подписи, прищурить, рамка_с, свет, ступени, цель):
+    ца = _цель(цель, рамка_с, свет, вне=np.nan)
+    дана = ~np.isnan(ца[..., 0])
+    покрыта = _клетками(дана.astype(np.float32), k)[:ny, :nx] > 0.999      # клетка целиком в поле цели
+    if not покрыта.any():
+        raise ValueError(f'виды: цель не покрывает ни одной клетки области {рамка_с}: мерить только там, где цель есть')
+    ц = _клетками(_ЛИН8[_в_8(np.where(дана[..., None], ца, СЕРЫЙ_ВНЕ))], k)[:ny, :nx]
+    м = покрыта.astype(np.float32)
+    пц = прищурить(np.where(покрыта, _L(oklab(_srgb(ц))[..., 0]), 0.0)) / np.maximum(прищурить(м), 1e-6)
+    пц = np.where(покрыта, пц, np.nan).astype(np.float32)          # прищур только по полю цели, вне — NaN
+    мц = np.where(покрыта, ступени(np.nan_to_num(пц, nan=lo)), -1).astype(np.int8)
+    массивы['прищур цели'], массивы['массы цели'], массивы['есть цель'] = пц, мц, покрыта
+    пмц = np.repeat((40.0 + np.maximum(мц, 0) * 47.5)[..., None], 3, -1)
+    yy, xx = np.mgrid[0:ny, 0:nx]
+    пмц[~покрыта] = np.where((((xx + yy) // 4) % 2 == 0)[~покрыта, None], 150.0, 205.0)   # нет цели — штриховка
+    панели.append(пмц)
+    подписи.append('прищур цели: те же ступени' + ('' if покрыта.all() else '; штрих — нет цели'))
+    return покрыта
+
+
+def _панель_направлений(Image, ImageDraw, nx, ny, угол):
+    есть = ~np.isnan(угол)
+    уг = np.radians(np.nan_to_num(угол))
+    п_нап = np.full((ny, nx, 3), 235.0)
+    if есть.any():
+        оттенок = цвет(np.full(угол.shape, 200.0), np.full(угол.shape, 0.07), np.degrees(2 * уг))
+        п_нап[есть] = оттенок[есть]
+    im = Image.fromarray(_в_8(п_нап))
+    д = ImageDraw.Draw(im)
+    s = 12
+    c2, s2 = np.where(есть, np.cos(2 * уг), 0.0), np.where(есть, np.sin(2 * уг), 0.0)
+    for i in range(0, ny - s // 2, s):
+        for j in range(0, nx - s // 2, s):
+            n_ = есть[i:i + s, j:j + s].sum()
+            if n_ < s * s / 4:
+                continue
+            a = 0.5 * math.atan2(s2[i:i + s, j:j + s].sum(), c2[i:i + s, j:j + s].sum())
+            cx, cy, dx, dy = j + s / 2, i + s / 2, 0.45 * s * math.cos(a), 0.45 * s * math.sin(a)
+            д.line([(cx - dx, cy - dy), (cx + dx, cy + dy)], fill=(0, 0, 0), width=1)
+    п_нап = np.asarray(im, np.float64)
+    return есть, п_нап
 
 
 def виды(х, область=None, журнал=None, без=None, до=None, размер=500, путь=None, свет=True, цель=None):
@@ -759,25 +725,7 @@ def виды(х, область=None, журнал=None, без=None, до=None,
     tmax = max(0.05, float(np.percentile(толщина, 99.5)))
     п_тол = _серо(толщина, 0, tmax)
     п_сыр = 255.0 - np.clip(сыро, 0, 1)[..., None] * (255.0 - np.array([30, 80, 200]))
-    есть = ~np.isnan(угол)
-    уг = np.radians(np.nan_to_num(угол))
-    п_нап = np.full((ny, nx, 3), 235.0)
-    if есть.any():
-        оттенок = цвет(np.full(угол.shape, 200.0), np.full(угол.shape, 0.07), np.degrees(2 * уг))
-        п_нап[есть] = оттенок[есть]
-    im = Image.fromarray(_в_8(п_нап))
-    д = ImageDraw.Draw(im)
-    s = 12
-    c2, s2 = np.where(есть, np.cos(2 * уг), 0.0), np.where(есть, np.sin(2 * уг), 0.0)
-    for i in range(0, ny - s // 2, s):
-        for j in range(0, nx - s // 2, s):
-            n_ = есть[i:i + s, j:j + s].sum()
-            if n_ < s * s / 4:
-                continue
-            a = 0.5 * math.atan2(s2[i:i + s, j:j + s].sum(), c2[i:i + s, j:j + s].sum())
-            cx, cy, dx, dy = j + s / 2, i + s / 2, 0.45 * s * math.cos(a), 0.45 * s * math.sin(a)
-            д.line([(cx - dx, cy - dy), (cx + dx, cy + dy)], fill=(0, 0, 0), width=1)
-    п_нап = np.asarray(im, np.float64)
+    есть, п_нап = _панель_направлений(Image, ImageDraw, nx, ny, угол)
     wmax = float(np.nanmax(ширина)) if есть.any() or np.isfinite(ширина).any() else 1.0
     п_раз = np.where(np.isfinite(ширина)[..., None], _серо(np.log(np.maximum(np.nan_to_num(ширина, nan=1.0), 1.0)),
                                                          0.0, math.log(max(wmax, 2.0))), np.array([255.0, 230, 230]))
@@ -789,22 +737,7 @@ def виды(х, область=None, журнал=None, без=None, до=None,
                f'ширина мазка 1–{_ч(wmax, 0)} px (log)' if журнал else 'размеры мазков: журнала нет']
     панели = [п_масс, п_тон, п_тол, п_нас, п_теп, п_кр, п_сыр, п_нап, п_раз]   # М-2: толщина — в первом ряду
     if цель is not None:
-        ца = _цель(цель, рамка_с, свет, вне=np.nan)
-        дана = ~np.isnan(ца[..., 0])
-        покрыта = _клетками(дана.astype(np.float32), k)[:ny, :nx] > 0.999      # клетка целиком в поле цели
-        if not покрыта.any():
-            raise ValueError(f'виды: цель не покрывает ни одной клетки области {рамка_с}: мерить только там, где цель есть')
-        ц = _клетками(_ЛИН8[_в_8(np.where(дана[..., None], ца, СЕРЫЙ_ВНЕ))], k)[:ny, :nx]
-        м = покрыта.astype(np.float32)
-        пц = прищурить(np.where(покрыта, _L(oklab(_srgb(ц))[..., 0]), 0.0)) / np.maximum(прищурить(м), 1e-6)
-        пц = np.where(покрыта, пц, np.nan).astype(np.float32)          # прищур только по полю цели, вне — NaN
-        мц = np.where(покрыта, ступени(np.nan_to_num(пц, nan=lo)), -1).astype(np.int8)
-        массивы['прищур цели'], массивы['массы цели'], массивы['есть цель'] = пц, мц, покрыта
-        пмц = np.repeat((40.0 + np.maximum(мц, 0) * 47.5)[..., None], 3, -1)
-        yy, xx = np.mgrid[0:ny, 0:nx]
-        пмц[~покрыта] = np.where((((xx + yy) // 4) % 2 == 0)[~покрыта, None], 150.0, 205.0)   # нет цели — штриховка
-        панели.append(пмц)
-        подписи.append('прищур цели: те же ступени' + ('' if покрыта.all() else '; штрих — нет цели'))
+        покрыта = _панель_цели(k, lo, nx, ny, массивы, панели, подписи, прищурить, рамка_с, свет, ступени, цель)
     лист = _лист(панели, подписи, путь)
     # ---- сводка
     всего = float(ny * nx)
@@ -958,7 +891,6 @@ def сетка(х, образец=None, шаг=None, область=None, мас
     сеткой. шаг — px холста между линиями (None — круглое, ~6–12 линий на длинную сторону области); область, масштаб, свет
     — как у `взгляд`: линия x — левый край пикселя x холста. Только картинка: холст, журнал и сиды не трогает. Ответ —
     uint8 ряд; путь — PNG; у ответа (`Ряд`) поле `укладка` — словарь `уложить` (или None без образца)."""
-    from .холст import Ряд
     рамка = _рамка(х, область)
     x0, y0, x1, y1 = рамка
     шаг = _шаг_сетки(max(x1 - x0, y1 - y0)) if шаг is None else int(шаг)

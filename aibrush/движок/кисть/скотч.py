@@ -17,7 +17,7 @@ import zlib
 
 import numpy as np
 
-from .холст import ММ_НА_H, Слой
+from .слой import ММ_НА_H, Слой
 from .мм import РОДНОЙ
 
 ВЫСОТА_ММ = 0.1        # толщина малярной ленты по умолчанию, мм (0,25 h)

@@ -26,24 +26,9 @@ import os
 import numpy as np
 
 from .краска import Краска
-
-
-class Замес(Краска):
-    """Цвет замеса палитры: `Краска` с именем (`имя`). Идёт везде, где цвет; журнал пишет рядом с цветом имя."""
-    def __new__(cls, rgb, вид='кроющая', имя=''):
-        с = super().__new__(cls, rgb, вид)
-        с.имя = str(имя)
-        return с
-
-    def __reduce__(self):
-        return (Замес, (tuple(self), self.вид, self.имя))
-
-    def __repr__(self):
-        return f'Замес({self.имя!r}, ({", ".join(_число_строкой(v) for v in self)}))'
-
-
-def _число_строкой(v):
-    return str(int(v)) if float(v).is_integer() else repr(float(v))
+from .цвет_журнала import Замес, _число_строкой, имена_цвета
+from .глаз import лцх, oklab, _L, _размыть, из_oklab, _из_L, _шрифт, светлота
+from .инструмент import Кисть
 
 
 def замес(имя, цвет):
@@ -129,29 +114,6 @@ def разрешить(цвет, замесы):
         else:
             итог.append(э)
     return итог
-
-
-def имена_цвета(цвет):
-    """Имя замеса одной краски (str), список имён набора по краскам (None — краска без имени) или None — имён нет."""
-    if цвет is None:
-        return None
-    if isinstance(цвет, Замес):
-        return цвет.имя
-    if isinstance(цвет, Краска):
-        return None
-    ц = list(цвет)
-    from .инструмент import _число
-    if ц and _число(ц[0]):
-        return None
-    имена = []
-    for э in ц:
-        if isinstance(э, Замес):
-            имена.append(э.имя)
-        elif isinstance(э, (list, tuple)) and len(э) == 2 and isinstance(э[0], Замес):
-            имена.append(э[0].имя)
-        else:
-            имена.append(None)
-    return имена if any(и is not None for и in имена) else None
 
 
 def цвет_из_строки(з, замесы, цвет):
@@ -256,7 +218,6 @@ class Палитра:
     def __repr__(self):
         if not self._замесы:
             return 'палитра пуста: х.палитра({имя: цвет}); черновик по образцу — х.палитра_с(область, образец, n)'
-        from .глаз import лцх
         с = [f'палитра: {len(self._замесы)} замесов']
         for имя, з in self._замесы.items():
             L, C, h = лцх(np.asarray(tuple(з)))
@@ -282,7 +243,6 @@ class Черновик(dict):
     PNG). В палитру — `х.палитра(ч)` или своей правкой."""
 
     def __repr__(self):
-        from .глаз import лцх
         с = [f'черновик палитры: {len(self)} замесов, замощение образца в прищуре |dL| {self.прищур_dL:.1f}'.replace('.', ',')]
         for имя, ц in self.items():
             L, C, h = лцх(np.asarray(ц, np.float64))
@@ -298,7 +258,6 @@ _ТОНА = ((20, 'красный'), (45, 'оранжевый'), (75, 'охри�
 
 def имя_цвета(rgb):
     """Имя по тону и оттенку: «тёмный серо-синий 54» (число — L серой шкалы)."""
-    from .глаз import лцх
     L, C, h = лцх(np.asarray(rgb, np.float64))
     свет = 'тёмный' if L < 85 else 'средний' if L < 170 else 'светлый'
     if C < 0.025:
@@ -319,7 +278,6 @@ def _уменьшить(a, k):
 
 def _прищур_L(rgb):
     """L прищура, как у `х.виды`: светлота, трижды размытая на ~1/120 длинной стороны."""
-    from .глаз import oklab, _L, _размыть
     L = _L(oklab(rgb)[..., 0])
     r = max(1, int(round(max(L.shape) / 120)))
     for _ in range(3):
@@ -329,7 +287,6 @@ def _прищур_L(rgb):
 
 def _в_точки(rgb):
     """sRGB -> точки кластеров: L серой шкалы / 255 (весом `ВЕС_L`), a, b OKLab."""
-    from .глаз import oklab, _L
     lab = oklab(rgb)
     return np.concatenate([_L(lab[..., :1]) / 255.0 * ВЕС_L, lab[..., 1:]], -1)
 
@@ -366,14 +323,12 @@ def кластеры(p, n, итераций=ИТЕРАЦИЙ):
 
 
 def _в_rgb(ц):
-    from .глаз import из_oklab, _из_L
     lab = np.concatenate([_из_L(np.clip(ц[..., :1] / ВЕС_L, 0, 1) * 255.0), ц[..., 1:]], -1)
     return np.clip(np.round(из_oklab(lab)), 0, 255).astype(int)
 
 
 def палитра_с(образец, n=12, путь=None):
     """Черновик палитры: n замесов по картинке образца (sRGB 0–255 (В, Ш, 3)) — `Черновик`. Ничего не заводит."""
-    from .глаз import oklab, _размыть
     a = np.asarray(образец, np.float64)[..., :3]
     n = int(n)
     if a.ndim != 3 or a.shape[0] < 2 or a.shape[1] < 2:
@@ -414,7 +369,6 @@ def палитра_с(образец, n=12, путь=None):
 def лист_черновика(a, ч, ширина_плашек=260):
     """uint8: образец 1:1 | замощение замесами 1:1 | плашки замесов высотой по площади (не уже 18 px) с именем."""
     from PIL import Image, ImageDraw
-    from .глаз import _шрифт, светлота
     В, Ш = a.shape[:2]
     лист = Image.new('RGB', (2 * Ш + ширина_плашек + 16, max(В, 18 * len(ч) + 8)), (128, 128, 128))
     лист.paste(Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8)), (0, 0))
@@ -438,7 +392,6 @@ def _обернуть_набрать():
     """`к.набрать('имя')` — ValueError словами (имя знает холст). Обёртка здесь, а не в `инструмент.py`: тот входит в
     хеш физики калибровки (`калибровка._ФИЗИКА`), правка его кода сделала бы таблицы чужими."""
     import functools
-    from .инструмент import Кисть
     прежний = Кисть.набрать
     if getattr(прежний, '_палитра', False):
         return

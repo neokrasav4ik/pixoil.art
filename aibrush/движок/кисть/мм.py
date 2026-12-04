@@ -10,7 +10,7 @@ k = px_на_мм / `РОДНОЙ`. Толщина плёнки берёт шир
 import sys
 from contextlib import contextmanager
 
-from . import числа as Ч
+from . import числа as Ч, свет
 
 РОДНОЙ = 8.0
 
@@ -51,7 +51,6 @@ def _пересчёт(v, места, f):
 
 def _новые(k):
     """{имя: новое значение} для холста с множителем k."""
-    from . import свет
     было = {и: getattr(Ч, и) if hasattr(Ч, и) else getattr(свет, и) for и in set(ЗАКОНЫ) | set(ЧАСТОТЫ) | set(ПРОХОДЫ)}
     н = dict(было)
     for и, (места, ст) in ЗАКОНЫ.items():
@@ -87,7 +86,6 @@ _НОВЫЕ = {}
 
 def _новые_помня(k):
     """`_новые(k)` — один раз на k (Е-3), пока прежние числа те же объекты."""
-    from . import свет
     было = {и: getattr(Ч, и) if hasattr(Ч, и) else getattr(свет, и) for и in set(ЗАКОНЫ) | set(ЧАСТОТЫ) | set(ПРОХОДЫ)}
     з = _НОВЫЕ.get(k)
     if з is None or any(з[0][и] is not v for и, v in было.items()):
