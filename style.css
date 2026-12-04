@@ -74,9 +74,6 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; pa
 .ctl .row { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 14px; color: var(--mute); }
 .ctl .row > :last-child { text-align: right; }
 .ctl output { color: var(--ink); font-variant-numeric: tabular-nums; }
-.ctl.off .row, .ctl.off input { opacity: .4; }
-.ctl .note { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; color: var(--mute); }
-.ctl .note[hidden] { display: none; }
 input[type=range] { width: 100%; accent-color: var(--acc); margin: 6px 0 0; }
 
 .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
