@@ -1,6 +1,7 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '27';
+const V = '28';
 const $ = (id) => document.getElementById(id);
+$('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
 const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k'), pIn = $('p'), dIn = $('d');
 // телефон или планшет: у вкладки мало памяти, несколько маляров (у каждого свой Python и холст) её роняют — «авто» берёт меньше
