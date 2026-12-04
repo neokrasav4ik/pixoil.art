@@ -29,10 +29,11 @@ def _вписать(б): М.в_вписать(б.to_bytes())
 def _клетки(a, b, c, d): return to_js(М.в_клетки(a, b, c, d))
 def _вид(a, b, c, d, п): return to_js(М.в_вид(a, b, c, d, п))
 def _плоско(a, b, c, d): return to_js(М.в_плоско(a, b, c, d))
+def _карта(б, h, w): М.в_карта(б.to_bytes(), h, w)
 def _кадр(a, b, c, d, шаг):
     б, w, h = М.в_кадр(a, b, c, d, шаг); return to_js([to_js(б), w, h])
 `);
-  for (const имя of ['_взять', '_вписать', '_клетки', '_вид', '_плоско', '_кадр', 'М']) ф[имя] = py.globals.get(имя);
+  for (const имя of ['_взять', '_вписать', '_клетки', '_вид', '_плоско', '_кадр', '_карта', 'М']) ф[имя] = py.globals.get(имя);
 }
 const готов = старт().then(() => шлю({ type: 'ready' })).catch(e => { шлю({ type: 'error', message: 'маляр: ' + String(e && e.message || e) }); throw e; });
 
@@ -100,6 +101,12 @@ self.onmessage = async (ev) => {
     } else if (m.cmd === 'cells') {
       const r = m.rect, b = буфер(ф._клетки(r[0], r[1], r[2], r[3]));
       шлю({ type: 'cells', id: m.id, rect: r, buf: b }, [b]);
+    } else if (m.cmd === 'flat') {
+      const r = m.rect, b = буфер(ф._плоско(r[0], r[1], r[2], r[3]));
+      шлю({ type: 'flat', id: m.id, rect: r, buf: b }, [b]);
+    } else if (m.cmd === 'map') {
+      ф._карта(new Uint8Array(m.buf), m.h, m.w);
+      шлю({ type: 'mapped', id: m.id });
     } else if (m.cmd === 'holes') {
       шлю({ type: 'holes', id: m.id, json: ф.М.в_дыры(JSON.stringify(m.zones), m.args[0], m.args[1], m.args[2]) });
     } else if (m.cmd === 'view') {
