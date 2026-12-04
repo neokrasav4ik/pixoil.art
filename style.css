@@ -100,3 +100,5 @@ code { font-size: 12px; }
 @keyframes again { 50% { box-shadow: 0 0 0 6px #f0c98722; } }
 .stale #final { opacity: .72; }
 .stale #scheme, .stale #final, .stale #view { cursor: pointer; }
+.ctl.check { display: flex; align-items: center; gap: 6px; font-size: 15px; margin-top: -4px; }
+.ctl.check input { margin: 0; }

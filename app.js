@@ -1,9 +1,9 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '29';
+const V = '30';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
-const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k'), pIn = $('p'), dIn = $('d');
+const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k'), pIn = $('p'), dIn = $('d'), bigIn = $('big');
 // телефон или планшет: у вкладки мало памяти, несколько маляров (у каждого свой Python и холст) её роняют — «авто» берёт меньше
 const MOBILE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'ios' : (/Android/.test(navigator.userAgent) ? 'android' : '');
 const sideVal = () => (+sideIn.value < 640 ? 0 : +sideIn.value);      // 0 — авто: холст подбирается по сетке
@@ -28,10 +28,11 @@ const TXT = {
     original: 'original', grid: 'pixel grid', style: 'Stroke', pixel: 'By cells', oil: 'By form',
     cells: 'Grid size', coarse: 'Coarse', fine: 'Fine',
     smart: 'Smart cells', even: 'Even grid', bold: 'Bold',
-    impasto: 'Paint', smooth: 'Smooth', thick: 'Impasto',
+    impasto: 'Paint', ragged: 'Ragged', smooth: 'smooth', thick: 'Impasto', big: 'Bigger strokes',
     detail: 'Detail', detailOff: 'As is', detailFull: 'Every blade',
     tipDetail: 'How fine the shapes get on top of the cell painting. Each cell is split into smaller parts, down to a single canvas pixel at the far right; shapes of that size are taken from the picture and painted with a wide brush through masking tape, colour by colour. The Stroke slider sets their language: "By cells" gives stepped shapes on a finer grid (small pixels), "By form" gives smooth ones. 0: no fine pass, the painting is as before. Flat areas stay as they are. Takes extra time, up to about as long again at the far right. It changes only the painting.',
-    tipImpasto: 'How thick the paint is. Left: thin, fluid paint, the brush marks close up into a smooth surface. Right: thick paint laid on heavily, with bristle ridges, raised edges and blobs where the brush stops. It changes only the painting, not the grid.',
+    tipImpasto: 'How the paint lies. Left: ragged — the brush runs dry inside the stroke, dry and scruffy bristles, torn starts, ends and bodies, the underpainting shows through. Middle: smooth — a thin, opaque, even layer whose strokes are blended into each other, like controlled gouache. Right: impasto — thick paint, the brush is reloaded for every stroke and gives the paint away along it. With the Stroke slider at "By cells" and with big cells the left half simply stays smooth. It changes only the painting, not the grid.',
+    tipBig: 'Works when the Stroke slider is at 0.30 or further right. On: the brush is wider than a cell, strokes are longer, a two-cell brush also covers uneven areas and small corrections are made only where really needed — fewer tiny patches, less fine detail (the Detail slider brings it back). Off: strokes keep the size they had before.',
     tipStyle: 'How the brush treats the grid. Left: strokes stay inside their cells and the pixel grid shows. Right: strokes get longer and looser, follow the shapes and cross cell borders. It changes only the painting, not the grid.',
     tipCells: 'How many cells fit along the long side of the picture. Fewer: big cells, a bolder and more general picture. More: small cells, more detail, slower painting. "suggested" is the value picked for this picture.',
     tipSmart: 'Merges similar neighbouring cells into bigger ones: flat areas get big strokes, details keep small brushes. Further right merges more boldly. 0 turns it off: an even grid.',
@@ -69,10 +70,11 @@ const TXT = {
     original: 'исходник', grid: 'пиксельная сетка', style: 'Мазок', pixel: 'По клеткам', oil: 'По форме',
     cells: 'Размер сетки', coarse: 'Крупно', fine: 'Мелко',
     smart: 'Умные клетки', even: 'Ровная сетка', bold: 'Крупнее',
-    impasto: 'Краска', smooth: 'Гладко', thick: 'Пастозно',
+    impasto: 'Краска', ragged: 'Рвано', smooth: 'гладко', thick: 'Пастозно', big: 'Крупный мазок',
     detail: 'Детализация', detailOff: 'Как есть', detailFull: 'Каждая травинка',
     tipDetail: 'Насколько мелкой становится форма поверх письма по клеткам. Клетка делится на части, у правого края до одного пикселя холста; формы такого размера берутся с картинки и пишутся широкой кистью через малярную ленту, краска за краской. Язык формы задаёт «Мазок»: «по клеткам» даёт ступенчатые формы по мелкой сетке (мелкий пиксель), «по форме» гладкие. 0: прохода нет, письмо прежнее. Ровные места остаются как есть. Добавляет времени, в крайнем правом положении примерно ещё столько же. Меняет только письмо.',
-    tipImpasto: 'Насколько густо лежит краска. Влево: жидкая краска тонким слоем, следы ворса смыкаются в гладкую поверхность. Вправо: густая краска толстым слоем, гребни от ворса, валик по краю мазка и наплыв там, где кисть остановилась. Меняет только письмо, сетку не меняет.',
+    tipImpasto: 'Как лежит краска. Влево: рвано — краска кончается внутри мазка, сухая и растрёпанная кисть, рваные вход, выход и тело мазка, в просветах виден подмалёвок. Середина: гладко — тонкий кроющий ровный слой, мазки втёрты друг в друга, как контролируемая гуашь. Вправо: пастозно — густая краска, кисть набирает её на каждый мазок заново и отдаёт вдоль него. Когда «Мазок» стоит у края «По клеткам» и при крупной клетке, левая половина ползунка просто остаётся гладкой. Меняет только письмо, сетку не меняет.',
+    tipBig: 'Работает, когда «Мазок» стоит на 0,30 и правее. Включено: кисть шире клетки, мазки длиннее, кисть в две клетки идёт и по неровным местам, а мелкие поправки кладутся только там, где без них нельзя — меньше мелких заплаток, меньше мелких подробностей (их возвращает «Детализация»). Выключено: мазки прежнего размера.',
     tipStyle: 'Как кисть обходится с сеткой. Влево: мазки держатся своих клеток, видна пиксельная сетка. Вправо: мазки длиннее и свободнее, идут по форме и переходят границы клеток. Меняет только письмо, сетку не меняет.',
     tipCells: 'Сколько клеток укладывается по длинной стороне картинки. Меньше: крупные клетки, картина обобщённее. Больше: мелкие клетки, больше деталей, письмо дольше. «совет» — значение, подобранное под эту картинку.',
     tipSmart: 'Сливает похожие соседние клетки в крупные: ровным местам — крупные мазки, деталям — мелкие кисти. Чем правее, тем смелее слияние. 0 — выключено, ровная сетка.',
@@ -115,7 +117,7 @@ function applyLang() {
   document.querySelectorAll('[data-t-tip]').forEach(e => { e.dataset.tip = L(e.dataset.tTip); e.setAttribute('aria-label', L(e.dataset.tTip)); });
   document.querySelectorAll('[data-t-title]').forEach(e => { e.title = L(e.dataset.tTitle); });
   document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
-  showN(); showSide(st.sideReal); showK(st.kReal); showW(); setPainting(st.busy);
+  showN(); showSide(st.sideReal); showK(st.kReal); showW(); showP(); setPainting(st.busy);
   if (lastStatus) say(...lastStatus);
 }
 document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => {
@@ -278,7 +280,7 @@ function run(paint) {
   if (paint) { st.paintedImage = st.imageId; $('save').disabled = $('saveFlat').disabled = true; $('seedOut').textContent = st.seed; }
   if (paint || !hasPainting()) { hideFinal(); setExport(false); }   // одна сетка — готовую картину не трогаем
   if (paint) markStale(false);
-  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, p: +pIn.value, d: +dIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
+  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, p: +pIn.value, big: bigIn.checked, d: +dIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
     cores: navigator.hardwareConcurrency || 2, mem: navigator.deviceMemory || 0, mobile: MOBILE, workers: +$('w').value };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
   st.worker.postMessage(msg);
@@ -364,7 +366,12 @@ tIn.addEventListener('change', () => {          // «Мазок» сетку н�
   if (st.busy) st.pending = true;
   else if (hasPainting()) { markStale(); say('s_stale'); }
 });
-pIn.addEventListener('input', () => { $('pOut').textContent = (+pIn.value).toFixed(2); });
+const showP = () => { $('pOut').textContent = (+pIn.value).toFixed(2) + (Math.abs(+pIn.value - 0.5) < 0.03 ? ' · ' + L('smooth') : ''); };      // середина ползунка — «гладко»
+pIn.addEventListener('input', showP);
+bigIn.addEventListener('change', () => {       // «Крупный мазок» сетку не меняет
+  if (st.busy) st.pending = true;
+  else if (hasPainting()) { markStale(); say('s_stale'); }
+});
 pIn.addEventListener('change', () => {          // «Краска» сетку тоже не меняет
   if (st.busy) st.pending = true;
   else if (hasPainting()) { markStale(); say('s_stale'); }
@@ -397,7 +404,7 @@ function download(buf, suffix) {
   if (!buf) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([buf], { type: 'image/png' }));
-  a.download = `${st.name}_pixoil_N${st.N}${+gIn.value > 0 ? '_g' + (+gIn.value).toFixed(2) : ''}_t${(+tIn.value).toFixed(2)}_p${(+pIn.value).toFixed(2)}${+dIn.value > 0 ? '_d' + (+dIn.value).toFixed(2) : ''}_${st.seed}${suffix}.png`;
+  a.download = `${st.name}_pixoil_N${st.N}${+gIn.value > 0 ? '_g' + (+gIn.value).toFixed(2) : ''}_t${(+tIn.value).toFixed(2)}_p${(+pIn.value).toFixed(2)}${bigIn.checked ? '' : 's'}${+dIn.value > 0 ? '_d' + (+dIn.value).toFixed(2) : ''}_${st.seed}${suffix}.png`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('save').addEventListener('click', () => download(st.lastPng, ''));
@@ -430,7 +437,7 @@ $('reset').addEventListener('click', () => {
   st.busy = false; st.job++; st.image = null; st.imageId++; st.N = 'авто'; st.Nsug = null; st.seed = newSeed();
   st.lastPng = st.lastFlat = null; st.painted = null; st.pending = false; st.schemePng = null; markStale(false);
   tIn.value = 0.75; $('tOut').textContent = '0.75';
-  pIn.value = 0.35; $('pOut').textContent = '0.35';
+  pIn.value = 0.5; showP(); bigIn.checked = true;
   dIn.value = 0; $('dOut').textContent = '0.00';
   gIn.value = 0.3; $('gOut').textContent = '0.30'; st.smartOn = true;
   sideIn.value = 480; showSide(); kIn.value = 0; showK(); $('w').value = 0; showW(); $('seedOut').textContent = '—';
