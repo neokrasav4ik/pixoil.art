@@ -40,6 +40,23 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; pa
 .has-image #view { display: block; }
 .has-image.final-on #view { display: none; }
 .has-image.final-on #final { display: block; }
+/* «Умный художник»: просмотр карт поверх картинки */
+.mapwrap { display: none; position: relative; max-width: 100%; line-height: 0; }
+.mapwrap img { display: block; max-width: 100%; max-height: min(78vh, 1000px); width: auto; height: auto; }
+.mapwrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.has-image.map-on .mapwrap { display: block; }
+.has-image.map-on #view, .has-image.map-on #final { display: none; }
+.map-on.map-pick .mapwrap { cursor: crosshair; }
+.mapread { min-height: 0; margin-top: 4px; }
+.sp .layers { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
+.sp .layers button { background: none; border: 1px solid var(--line); color: var(--mute); border-radius: 5px; padding: 2px 7px; font-size: 13px; cursor: pointer; }
+.sp .layers button.on { background: #ffffff14; color: var(--ink); border-color: var(--acc2); }
+.sp p { margin: 4px 0 0; }
+.sp .chip { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 3px 0 6px; vertical-align: -1px; }
+.sp .spnote .bar { display: inline-block; width: 90px; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; vertical-align: middle; margin-right: 8px; }
+.sp .spnote .bar i { display: block; height: 100%; background: var(--acc2); }
+.sp .spnote.err { color: var(--acc); }
+.sp input:disabled + span { opacity: .5; }
 .dl { margin-top: -6px; text-align: center; }
 .dl .link:disabled { opacity: .4; text-decoration: none; cursor: default; }
 .has-image .empty { display: none; }

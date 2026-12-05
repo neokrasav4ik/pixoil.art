@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '35';
+const V = '36';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -62,6 +62,19 @@ const TXT = {
     s_done: (n, s, i) => `Done: ${n} strokes in ${s} s · grid ${i.W} × ${i.H}`,
     s_err: 'Something went wrong', s_open: 'Could not open this picture.',
     cellsVal: (n, tip) => `${n} cells` + (tip ? ' · suggested' : ''), auto: 'auto',
+    sp: 'Smart painter (experiment)', spSave: 'Download the map files',
+    tipSp: 'An experiment, off by default. When on, the picture is analysed right in your browser: four small neural networks (about 80 MB, downloaded once and kept by the browser) find what is where, how far it is, where the light and the main subject are. You can look at the maps as layers over the picture and point at the main subject yourself. The painting itself is still the usual one: the new brushwork that uses these maps comes in the next steps. Your picture never leaves your device.',
+    sp_pixel: 'Off: with large cells and the stroke "By cells" the picture is painted pixel-style, the smart painter does not work there. Move Stroke to the right or make the grid finer.',
+    sp_python: 'Analysis: starting…', sp_open: 'Analysis: reading the picture…', sp_weights: (mb) => `Analysis: downloading the networks (${mb} MB, once)…`,
+    sp_net: (n) => `Analysis: network "${n}"…`, sp_faces: 'Analysis: faces…', sp_map: 'Analysis: building the map of areas…', sp_main: 'Moving the main subject…',
+    sp_fail: 'The analysis did not work, the usual painting is not affected', sp_paused: 'The analysis was stopped while painting and will run again afterwards.',
+    sp_info: (i, s, mb) => `${i['областей']} areas · sure ${Math.round(100 * i['уверенно'])} % · unknown ${Math.round(100 * i['не_знаю'])} % · ${s} s` + (mb ? ` · ${mb} MB downloaded` : ''),
+    sp_mainHint: 'Click the picture to point at the main subject.', sp_auto: 'Back to automatic',
+    sp_read: (o) => `${spName(o['материал'])}${o['материал'] === 'не знаю' ? (o['догадка'] ? ` (networks said: ${spName(o['догадка'])})` : '') : ` · ${spName(o['ступень'])} ${o['уверенность'].toFixed(2)}`} · ${spName(o['род'])} · depth ${o['план'].toFixed(2)} · focus ${o['резкость'].toFixed(2)} · main ${o['главное'].toFixed(2)}`,
+    spL_off: 'Picture', 'spL_области': 'Areas', 'spL_крупные': 'Masses', 'spL_план': 'Depth', 'spL_массы': 'Light & shade', 'spL_главное': 'Main', 'spL_уверенность': 'Confidence', 'spL_направления': 'Directions', 'spL_нейтрально': 'Surface',
+    'spT_области': 'Material of each area; grey is "unknown".', 'spT_крупные': 'Big masses by kind.', 'spT_план': 'Lighter is closer.', 'spT_массы': 'Light and shade in a few steps, as seen through half-closed eyes.',
+    'spT_главное': 'Bright is important; circles are the centres of interest, the first one leads.', 'spT_уверенность': 'Green: sure, yellow: likely, grey: unknown.', 'spT_направления': 'Blue: along the form (from depth), yellow: along the picture\'s own strokes.',
+    'spT_нейтрально': 'What the surface is like, measured from the picture without naming the material:',
   },
   ru: {
     tag: 'любая картинка, написанная маслом',
@@ -104,6 +117,19 @@ const TXT = {
     s_done: (n, s, i) => `Готово: ${n} мазков за ${s} с · сетка ${i.W} × ${i.H}`,
     s_err: 'Что-то пошло не так', s_open: 'Не получилось открыть эту картинку.',
     cellsVal: (n, tip) => `${n} клеток` + (tip ? ' · совет' : ''), auto: 'авто',
+    sp: 'Умный художник (эксперимент)', spSave: 'Скачать файлы карты',
+    tipSp: 'Эксперимент, по умолчанию выключен. Если включить, картинка разбирается прямо в браузере: четыре небольшие нейросети (около 80 МБ, качаются один раз и остаются в браузере) находят, что где изображено, что ближе и что дальше, где свет и где главное. Карты можно посмотреть слоями поверх картинки и самому показать главное. Само письмо пока прежнее: новый мазок, который пишет по этим картам, появится на следующих шагах. Картинка не покидает ваше устройство.',
+    sp_pixel: 'Выключено: при крупной клетке и мазке «по клеткам» картина пишется пиксельно, умный художник там не работает. Сдвиньте «Мазок» вправо или сделайте сетку мельче.',
+    sp_python: 'Анализ: запускаюсь…', sp_open: 'Анализ: читаю картинку…', sp_weights: (mb) => `Анализ: загружаю сети (${mb} МБ, один раз)…`,
+    sp_net: (n) => `Анализ: сеть «${n}»…`, sp_faces: 'Анализ: лица…', sp_map: 'Анализ: собираю карту областей…', sp_main: 'Переношу главное…',
+    sp_fail: 'Анализ не получился, обычное письмо работает как прежде', sp_paused: 'Анализ остановлен на время письма и запустится снова после него.',
+    sp_info: (i, s, mb) => `${i['областей']} областей · уверенно ${Math.round(100 * i['уверенно'])} % · «не знаю» ${Math.round(100 * i['не_знаю'])} % · ${s} с` + (mb ? ` · загружено ${mb} МБ` : ''),
+    sp_mainHint: 'Щёлкните по картинке, чтобы показать главное.', sp_auto: 'Вернуть автомат',
+    sp_read: (o) => `${o['материал']}${o['материал'] === 'не знаю' ? (o['догадка'] ? ` (сети называли: ${o['догадка']})` : '') : ` · ${o['ступень']} ${o['уверенность'].toFixed(2)}`} · ${o['род']} · план ${o['план'].toFixed(2)} · резкость ${o['резкость'].toFixed(2)} · главное ${o['главное'].toFixed(2)}`,
+    spL_off: 'Картинка', 'spL_области': 'Области', 'spL_крупные': 'Массы', 'spL_план': 'План', 'spL_массы': 'Свет и тень', 'spL_главное': 'Главное', 'spL_уверенность': 'Уверенность', 'spL_направления': 'Направления', 'spL_нейтрально': 'Поверхность',
+    'spT_области': 'Материал каждой области; серое — «не знаю».', 'spT_крупные': 'Крупные массы по виду.', 'spT_план': 'Светлее — ближе.', 'spT_массы': 'Свет и тень в несколько ступеней, «в прищур».',
+    'spT_главное': 'Светлое — важное; кружки — центры интереса, первый ведёт.', 'spT_уверенность': 'Зелёное — уверенно, жёлтое — предположительно, серое — «не знаю».', 'spT_направления': 'Голубое — по форме (из глубины), жёлтое — вдоль рисунка самой картинки.',
+    'spT_нейтрально': 'Какая поверхность, измерено по картинке без имени материала:',
   },
 };
 let lang = 'en';
@@ -119,6 +145,7 @@ function applyLang() {
   document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
   showN(); showSide(st.sideReal); showK(st.kReal); showW(); showP(); setPainting(st.busy);
   if (lastStatus) say(...lastStatus);
+  spLang();
 }
 document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => {
   lang = b.dataset.lang; try { localStorage.setItem('pixoil-lang', lang); } catch (e) {}
@@ -171,7 +198,7 @@ function onMsg(w, m) {
       const i = m.info;
       st.N = i.N; st.Nsug = i['N_совет']; nIn.value = i.N; showN();
       const кл = i['кл'] || Math.max(8, Math.round((sideVal() || 1280) / Math.max(i.W, i.H)));
-      st.mode = i['режим']; st.sideReal = i['сторона']; st.kReal = i['красок']; showSide(st.sideReal); showK(st.kReal);
+      st.mode = i['режим']; spSync(); st.sideReal = i['сторона']; st.kReal = i['красок']; showSide(st.sideReal); showK(st.kReal);
       view.width = i.W * кл; view.height = i.H * кл;      // холст письма; кадры и схема рисуются в него с масштабом
       st.schemePng = m.png;
       setImg($('scheme'), m.png);
@@ -200,7 +227,7 @@ function onMsg(w, m) {
       $('save').disabled = $('saveFlat').disabled = false;
       const i = m.info;
       say('s_done', [i['мазков'], secs(), { W: i.W, H: i.H }]);
-      st.painted = st.worker; setExport(i['экспорт'] !== false);
+      st.painted = st.worker; setExport(i['экспорт'] !== false); spAfterPaint();
       if (st.pending) { st.pending = false; markStale(); run(false); }   // ползунки двигали во время письма — только сетка
       break;
     }
@@ -279,7 +306,7 @@ function run(paint) {
   setPainting(st.busy);
   if (paint) { st.paintedImage = st.imageId; $('save').disabled = $('saveFlat').disabled = true; $('seedOut').textContent = st.seed; }
   if (paint || !hasPainting()) { hideFinal(); setExport(false); }   // одна сетка — готовую картину не трогаем
-  if (paint) markStale(false);
+  if (paint) { markStale(false); spBeforePaint(); }
   const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, p: +pIn.value, big: bigIn.checked, d: +dIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
     cores: navigator.hardwareConcurrency || 2, mem: navigator.deviceMemory || 0, mobile: MOBILE, workers: +$('w').value };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
@@ -301,13 +328,16 @@ async function takeFile(file) {
   st.imageId++; st.N = 'авто'; st.seed = newSeed();
   st.sentImageTo = null;                    // новая картинка — воркеру надо отправить её байты, иначе он пишет старую
   st.name = (file.name || 'pixoil').replace(/\.[^.]+$/, '') || 'pixoil';
+  st.file = file;                           // исходный файл: его прочтёт анализатор «умного художника», если галочка включена
   showN();
   setImg($('src'), st.image); $('scheme').removeAttribute('src');
   document.body.classList.add('has-image'); $('reset').hidden = false;
   view.width = 1; view.height = 1;
   st.lastPng = st.lastFlat = null; $('save').disabled = $('saveFlat').disabled = true;
   st.pending = false; markStale(false);
+  st.mode = null; spSync();
   run(false);
+  spNewImage();
 }
 
 $('file').addEventListener('change', (e) => takeFile(e.target.files[0]));
@@ -362,6 +392,7 @@ function again() {
   markStale(); run(false);
 }
 tIn.addEventListener('input', () => { $('tOut').textContent = (+tIn.value).toFixed(2); });
+tIn.addEventListener('change', () => spSync());
 tIn.addEventListener('change', () => {          // «Мазок» сетку не меняет — только напомнить про «Писать»
   if (st.busy) st.pending = true;
   else if (hasPainting()) { markStale(); say('s_stale'); }
@@ -435,7 +466,7 @@ document.querySelectorAll('.xp').forEach(b => b.addEventListener('click', () => 
 $('reset').addEventListener('click', () => {
   if (st.busy) makeWorker();                // идёт письмо — останавливаем (Python поднимется из кэша)
   st.busy = false; st.job++; st.image = null; st.imageId++; st.N = 'авто'; st.Nsug = null; st.seed = newSeed();
-  st.lastPng = st.lastFlat = null; st.painted = null; st.pending = false; st.schemePng = null; markStale(false);
+  st.lastPng = st.lastFlat = null; st.painted = null; st.pending = false; st.schemePng = null; st.file = null; st.mode = null; markStale(false); spReset();
   tIn.value = 0.75; $('tOut').textContent = '0.75';
   pIn.value = 0.5; showP(); bigIn.checked = true;
   dIn.value = 0; $('dOut').textContent = '0.00';
@@ -450,6 +481,154 @@ $('reset').addEventListener('click', () => {
   showN(); lastStatus = null;
   say(st.ready ? 's_ready' : 's_pyodide');
 });
+
+// ---------- «Умный художник (эксперимент)», шаг 2: анализ картинки и просмотр карт ----------
+// Галочка по умолчанию выключена: без неё не создаётся поток анализа и не запрашивается ни один файл сетей.
+// Письмо на этом шаге прежнее и с галочкой; карта нужна письму следующих шагов и видна здесь слоями.
+const SP_COL = { 'не знаю': '#969696', 'лицо': '#ff9682', 'кожа': '#ffc8a0', 'волосы': '#965a1e', 'одежда': '#3c78dc', 'вещь при человеке': '#f0e63c', 'человек': '#ff3c3c', 'небо': '#78b4ff', 'вода': '#285ac8',
+  'дерево': '#1e8228', 'ствол': '#78461e', 'трава': '#8cd250', 'цветы': '#ff5ac8', 'земля': '#a07846', 'дорога': '#7d7d87', 'скала': '#785f5f', 'постройка': '#e6aa5a', 'стена': '#ebdcb9', 'пол': '#bea082', 'животное': '#ffa000',
+  'фон': '#828282', 'фигура': '#ff5a5a', 'предмет': '#ffbe28', 'зелень': '#3ca03c',
+  'гладкое': '#96c8ff', 'плавный спад': '#be96ff', 'полосатое': '#ffc850', 'зернистое': '#96d282', 'пёстрое': '#ff78a0' };
+const SP_EN = { 'не знаю': 'unknown', 'лицо': 'face', 'кожа': 'skin', 'волосы': 'hair', 'одежда': 'clothes', 'вещь при человеке': 'accessory', 'человек': 'person', 'небо': 'sky', 'вода': 'water', 'дерево': 'tree', 'ствол': 'trunk',
+  'трава': 'grass', 'цветы': 'flowers', 'земля': 'ground', 'дорога': 'road', 'скала': 'rock', 'постройка': 'building', 'стена': 'wall', 'пол': 'floor', 'животное': 'animal', 'фон': 'background', 'фигура': 'figure', 'предмет': 'object',
+  'зелень': 'greenery', 'гладкое': 'smooth', 'плавный спад': 'gradient', 'полосатое': 'streaky', 'зернистое': 'grainy', 'пёстрое': 'mottled', 'уверенно': 'sure', 'предположительно': 'likely',
+  'свет': 'light', 'вертикаль': 'vertical', 'указано': 'picked', 'выступ на месте': 'small object', 'рукотворная масса': 'building mass', 'ближняя масса': 'near mass', 'запасной': 'fallback' };
+const spName = (k) => (lang === 'ru' ? k : (SP_EN[k] || k));
+const SP_LAYERS = ['области', 'крупные', 'план', 'массы', 'главное', 'уверенность', 'направления', 'нейтрально'];
+const sp = { on: false, worker: null, job: 0, state: 'off', forImage: -1, info: null, layers: {}, ids: null, map: null, auto: null, layer: 'off', note: null, t0: 0 };
+const spBox = $('sp');
+
+function spPixel() { return !!st.mode && st.mode !== 'масло' && +tIn.value < 0.3; }     // пиксельное письмо: крупная клетка и мазок «по клеткам»
+function spNote(key, args, frac, err) {
+  sp.note = key ? [key, args, frac, err] : null;
+  const p = $('spNote'); p.hidden = !key; p.classList.toggle('err', !!err); p.innerHTML = '';
+  if (!key) return;
+  if (frac != null) { const bar = document.createElement('span'); bar.className = 'bar'; const i = document.createElement('i'); i.style.width = Math.round(100 * Math.min(1, frac)) + '%'; bar.appendChild(i); p.appendChild(bar); }
+  p.appendChild(document.createTextNode(L(key, ...(args || [])) + (err ? ': ' + err : '')));
+}
+// доступность галочки: при пиксельном письме она гаснет и объясняет почему
+function spSync() {
+  const px = spPixel();
+  spBox.disabled = px;
+  if (px) { if (sp.on) { spBox.checked = false; spOff(); } spNote('sp_pixel'); }
+  else if (sp.note && sp.note[0] === 'sp_pixel') spNote(null);
+}
+function spKill() { if (sp.worker) { sp.worker.terminate(); sp.worker = null; } }
+function spOff() {
+  sp.on = false; spKill(); sp.job++; sp.state = 'off'; sp.info = null; sp.layers = {}; sp.ids = null; sp.map = null; sp.auto = null; sp.forImage = -1;
+  spShow('off'); $('spMap').hidden = true; if (!spPixel()) spNote(null);
+  window.__pixoilMap = null;
+}
+function spWorker() {
+  if (sp.worker) return sp.worker;
+  const w = new Worker('analyzer.js?v=' + V, { type: 'module' });
+  w.onmessage = (e) => { if (w === sp.worker) spMsg(e.data); };
+  w.onerror = (e) => { if (w === sp.worker) spFail(String(e.message || e)); };
+  sp.worker = w; return w;
+}
+function spFail(text) { spKill(); sp.state = 'error'; spNote('sp_fail', [], null, String(text).slice(0, 300)); }
+// анализ текущей картинки: исходный файл (его читает PIL, как на стенде) и запасной PNG, который раскодировал браузер
+async function spStart() {
+  if (!sp.on || !st.image || st.busy) return;
+  if (sp.forImage === st.imageId && (sp.state === 'ready' || sp.state === 'loading')) return;
+  const job = ++sp.job, id = st.imageId; sp.state = 'loading'; sp.forImage = id; sp.info = null; sp.layers = {}; sp.map = null; sp.auto = null; sp.t0 = performance.now();
+  spShow('off'); $('spMap').hidden = true; spNote('sp_python');
+  let file = null;
+  try { if (st.file && st.file.size < 60e6) file = await st.file.arrayBuffer(); } catch (e) { file = null; }
+  if (job !== sp.job || id !== st.imageId) return;
+  const fb = st.image.slice(0), img = file || fb.slice(0);
+  spWorker().postMessage({ cmd: 'analyze', job, image: img, fallback: fb, debug: !!window.__pixoilDebug }, [img, fb]);
+}
+function spMsg(m) {
+  if (m.job !== sp.job) return;
+  if (m.type === 'astage') {
+    if (m.stage === 'weights') spNote('sp_weights', [m.mb], m.frac);
+    else if (m.stage === 'net') spNote('sp_net', [spName(m.net)], 0.1 + 0.6 * m.frac);
+    else spNote('sp_' + m.stage, [], m.stage === 'map' ? 0.75 : m.stage === 'faces' ? 0.7 : null);
+  } else if (m.type === 'amap') {
+    const first = !sp.info || sp.state !== 'ready';
+    sp.info = m.info; Object.assign(sp.layers, m.layers); sp.ids = { a: new Uint16Array(m.ids.buf), w: m.ids.w, h: m.ids.h }; sp.map = m.map; sp.state = 'ready';
+    if (first && !m.info['указано']) sp.auto = { info: m.info, main: m.layers['главное'], map: m.map };
+    window.__pixoilMap = { info: sp.info, map: sp.map, layers: sp.layers };       // для проверок: карта сайта против карты стенда
+    $('spMap').hidden = false; spNote(null); spPanel(); spShow(sp.layer);
+  } else if (m.type === 'atime') { sp.T = m.T; sp.netBytes = m.net_bytes; window.__pixoilMapTime = { T: m.T, net_bytes: m.net_bytes }; spPanel(); }
+  else if (m.type === 'araw') window.__pixoilRaw = m.raw;
+  else if (m.type === 'aerror') spFail(m.message);
+}
+function spPanel() {
+  const box = $('spLayers'); box.innerHTML = '';
+  for (const k of ['off', ...SP_LAYERS]) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = L('spL_' + k); b.className = k === sp.layer ? 'on' : '';
+    b.addEventListener('click', () => spShow(k)); box.appendChild(b);
+  }
+  const i = sp.info; if (!i) return;
+  $('spInfo').textContent = L('sp_info', i, sp.T ? Math.round(sp.T.total / 1000) : Math.round((performance.now() - sp.t0) / 1000), sp.netBytes ? Math.round(sp.netBytes / 1e6) : 0);
+  spLegend();
+}
+function spLegend() {
+  const el = $('spLegend'); el.innerHTML = ''; const i = sp.info; if (!i || sp.layer === 'off') return;
+  el.appendChild(document.createTextNode(L('spT_' + sp.layer)));
+  const key = sp.layer === 'области' ? 'материал' : sp.layer === 'крупные' ? 'вид' : sp.layer === 'нейтрально' ? 'род' : null;
+  if (key) for (const k of [...new Set(i['области'].map(o => o[key]))]) {
+    const c = document.createElement('span'); c.className = 'chip'; c.style.background = SP_COL[k] || '#888'; el.appendChild(c); el.appendChild(document.createTextNode(spName(k)));
+  }
+  $('spMain').hidden = sp.layer !== 'главное'; $('spMainHint').textContent = L('sp_mainHint'); $('spAuto').hidden = !i['указано']; $('spAuto').textContent = L('sp_auto');
+}
+function spShow(k) {
+  if (k !== 'off' && !sp.layers[k]) k = 'off';
+  sp.layer = k; document.body.classList.toggle('map-on', k !== 'off'); document.body.classList.toggle('map-pick', k === 'главное');
+  document.querySelectorAll('#spLayers button').forEach((b, n) => b.classList.toggle('on', ['off', ...SP_LAYERS][n] === k));
+  $('mapread').textContent = '';
+  if (k === 'off') { spLegend(); return; }
+  const img = $('mapimg'); if (img.src) URL.revokeObjectURL(img.src);
+  img.onload = spMarks; img.src = URL.createObjectURL(new Blob([sp.layers[k]], { type: 'image/png' }));
+  spLegend();
+}
+// центры интереса и пятно света — поверх слоя «главное»
+function spMarks() {
+  const img = $('mapimg'), c = $('mapmarks'), g = c.getContext('2d'); c.width = img.naturalWidth; c.height = img.naturalHeight; g.clearRect(0, 0, c.width, c.height);
+  if (sp.layer !== 'главное' || !sp.info) return;
+  const W = c.width, H = c.height, r = Math.max(10, W / 40); g.lineWidth = Math.max(2, W / 400); g.font = `bold ${Math.round(r * 0.9)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const s of sp.info['свет'] || []) { g.strokeStyle = '#fff8'; g.setLineDash([6, 6]); g.beginPath(); g.arc(s.x * W, s.y * H, s.r50 * W, 0, 7); g.stroke(); g.setLineDash([]); }
+  sp.info['центры'].forEach((ц, n) => {
+    const x = ц.x * W, y = ц.y * H; g.strokeStyle = n ? '#ffe9a0' : '#ffe600'; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+    g.fillStyle = '#000a'; g.fillRect(x - r * 2.6, y + r * 1.2, r * 5.2, r * 1.2); g.fillStyle = n ? '#ffe9a0' : '#ffe600'; g.fillText((n + 1) + ' · ' + spName(ц['что']), x, y + r * 1.85);
+  });
+}
+function spAt(e) { const b = $('mapimg').getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), Math.min(1, Math.max(0, (e.clientY - b.top) / b.height))]; }
+$('mapwrap').addEventListener('mousemove', (e) => {
+  if (!sp.ids || !sp.info) return;
+  const [x, y] = spAt(e), id = sp.ids.a[Math.min(sp.ids.h - 1, Math.floor(y * sp.ids.h)) * sp.ids.w + Math.min(sp.ids.w - 1, Math.floor(x * sp.ids.w))];
+  const o = sp.info['области'].find(q => q.id === id); if (o) $('mapread').textContent = L('sp_read', o);
+});
+$('mapwrap').addEventListener('mouseleave', () => { $('mapread').textContent = ''; });
+// щелчок по слою «главное» — указать главное вручную (пожелание: и автомат, и указание)
+$('mapwrap').addEventListener('click', (e) => {
+  if (sp.layer !== 'главное' || sp.state !== 'ready' || !sp.auto) return;
+  const [x, y] = spAt(e), job = ++sp.job, msg = { cmd: 'main', job, x, y };
+  if (!sp.worker) msg.restore = { npz: sp.auto.map.npz.slice(0), json: sp.auto.map.json.slice(0), png: st.image.slice(0) };     // поток был отпущен перед письмом
+  spNote('sp_main'); spWorker().postMessage(msg);
+});
+$('spAuto').addEventListener('click', () => {
+  if (!sp.auto) return;
+  sp.job++; sp.info = sp.auto.info; sp.layers['главное'] = sp.auto.main; sp.map = sp.auto.map; window.__pixoilMap = { info: sp.info, map: sp.map, layers: sp.layers };
+  if (sp.worker) sp.worker.postMessage({ cmd: 'main', job: -1, x: null, y: null });
+  spNote(null); spPanel(); spShow(sp.layer);
+});
+$('spSave').addEventListener('click', () => {
+  if (!sp.map) return;
+  for (const [buf, ext, type] of [[sp.map.npz, '.npz', 'application/octet-stream'], [sp.map.json, '.json', 'application/json']]) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type })); a.download = st.name + '_map' + ext; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+});
+spBox.addEventListener('change', () => { if (spBox.checked) { sp.on = true; spStart(); } else spOff(); });
+function spNewImage() { if (sp.on) { spKill(); sp.state = 'off'; sp.forImage = -1; sp.auto = null; sp.info = null; sp.layers = {}; spShow('off'); $('spMap').hidden = true; spStart(); } }
+// перед письмом поток анализа отпускается: память сетей и его Python свободны, слои и карта остаются у страницы
+function spBeforePaint() { if (sp.worker) { spKill(); sp.job++; if (sp.state === 'loading') { sp.state = 'off'; sp.forImage = -1; spNote('sp_paused'); } } spShow('off'); }
+function spAfterPaint() { if (sp.on && sp.state !== 'ready') spStart(); }
+function spReset() { spBox.checked = false; spOff(); spBox.disabled = false; spNote(null); }
+function spLang() { if (sp.note) spNote(...sp.note); if (sp.state === 'ready') spPanel(); if (sp.layer === 'главное') spMarks(); }
+
 
 applyLang();
 makeWorker();
