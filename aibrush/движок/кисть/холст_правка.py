@@ -90,6 +90,8 @@ class _Правка:
             raise ValueError('скотч: маска пуста — ленте негде лечь')
         if слой is not None and not isinstance(слой, str):
             raise ValueError('скотч: слой — имя слоя или None (все слои)')
+        if слой == 'подложка':
+            raise ValueError('скотч: подложка — не для мазков: мазки — в свой слой поверх')
         ленты = self.__dict__.setdefault('_ленты', [])
         if имя is None:
             n = len(ленты) + 1
