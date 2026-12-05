@@ -2,6 +2,7 @@
 import contextlib
 import os
 import re
+import threading
 import warnings
 
 
@@ -22,12 +23,22 @@ class Подсказка(UserWarning):
 _прежние = []                     # Рф-2.6: `warnings.formatwarning` хозяина, запомненный на время вывода (вложенно — стопкой)
 
 
+_исходный = warnings.formatwarning   # Пд-1: формат модуля `warnings` на импорте — `_формат` с пустой стопкой зовёт его
+
+
+_замок = threading.RLock()           # Пд-1: вход и выход `вывод()` — под одной блокировкой процесса (потоки хозяина)
+
+
 def _формат(message, category, filename, lineno, line=None):
     """5г (хвост 5б): в stderr подсказка — одной своей строкой `подсказка: …`, без «Подсказка:» перед ней и без строки
-    исходника под ней; прочие предупреждения — как были (запомненным `вывод()` форматом хозяина)."""
+    исходника под ней; прочие предупреждения — как были (запомненным `вывод()` форматом хозяина). Стопка пуста (чужой
+    поток взял `_формат` в миг выхода `вывод()`) — исходным форматом модуля `warnings` (Пд-1): себя не зовёт никогда."""
     if isinstance(category, type) and issubclass(category, Подсказка):
         return f'{message}\n'
-    return (_прежние[-1] if _прежние else warnings.formatwarning)(message, category, filename, lineno, line)
+    прежний = _прежние[-1] if _прежние else _исходный
+    if прежний is _формат:
+        прежний = _исходный
+    return прежний(message, category, filename, lineno, line)
 
 
 @contextlib.contextmanager
@@ -35,15 +46,18 @@ def вывод():
     """Рф-2.6: `_формат` — только на время `warnings.warn` подсказки (и слов, сказанных снова), в finally — прежний
     `warnings.formatwarning` хозяина; после `import кисть` он не тронут. Фильтры, реестр мест, `-W error`, запись —
     родные (`catch_warnings` нет: он сбросил бы реестр мест, и та же подсказка с того же места звучала бы снова).
-    Кадра в стек `warn` не добавляет: `stacklevel` и `skip_file_prefixes` — прежние."""
-    было = warnings.formatwarning
-    _прежние.append(_прежние[-1] if было is _формат and _прежние else было)
-    warnings.formatwarning = _формат
-    try:
-        yield
-    finally:
-        warnings.formatwarning = было
-        _прежние.pop()
+    Кадра в стек `warn` не добавляет: `stacklevel` и `skip_file_prefixes` — прежние. Пд-1: вход и выход — под одной
+    блокировкой процесса (`_замок`, повторно входимой): подсказки из нескольких потоков хозяина говорят по очереди,
+    стопку `_прежние` снимает тот, кто её положил, и после всех `warnings.formatwarning` — прежний хозяина."""
+    with _замок:
+        было = warnings.formatwarning
+        _прежние.append(_прежние[-1] if было is _формат and _прежние else было)
+        warnings.formatwarning = _формат
+        try:
+            yield
+        finally:
+            warnings.formatwarning = было
+            _прежние.pop()
 
 
 def включены(подсказки=None):
