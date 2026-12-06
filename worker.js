@@ -40,6 +40,7 @@ def _экспорт(k):
 def _писать(t, сид, сторона, каждые, краска, деталь, крупно):
     инфо, png, плоско = К.писать(t, сид, _кадр, каждые=каждые, сторона=сторона, деталь=деталь, краска=краска, крупно=bool(крупно))
     return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png), to_js(плоско)])
+def _смесь(a, b, k): return to_js(К.смесь_света(a.to_bytes(), b.to_bytes(), k))
 def _масло_ответ(w, r, данные): К.масло_ответ(w, r.to_py() if hasattr(r, 'to_py') else None, данные if isinstance(данные, str) else данные.to_bytes())
 def _масло_карта(): return to_js(К.масло_карта())
 def _масло_вид(w, a, b): К.масло_вид(w, a.to_bytes(), b.to_bytes())
@@ -260,6 +261,15 @@ self.onmessage = async (ev) => {
     } catch (e) {
       шлю({ type: 'error', where: 'export', job: m.job, message: String(e && e.message || e) });
     }
+    return;
+  }
+  if (m.cmd === 'blend') {                                       // «Скачать PNG» при свете между 0 и 100 %: та же смесь, что на экране
+    try {
+      await готов;
+      const u = py.globals.get('_смесь')(new Uint8Array(m.lit), new Uint8Array(m.flat), m.k);
+      const b = u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength);
+      шлю({ type: 'blend', job: m.job, k: m.k, png: b }, [b]);
+    } catch (e) { шлю({ type: 'error', where: 'blend', job: m.job, message: String(e && e.message || e) }); }
     return;
   }
   if (m.cmd !== 'run') return;

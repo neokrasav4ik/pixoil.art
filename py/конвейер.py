@@ -26,6 +26,14 @@ def _png(rgb, макс=None):
     б = io.BytesIO(); im.save(б, 'PNG', compress_level=1); return б.getvalue()
 
 
+def смесь_света(со_светом, без_света, доля):
+    """PNG готовой картины при свете `доля` 0…1 (ползунок «Свет» над картиной): без_света + доля · (со_светом − без_света)
+    по каналам sRGB — та же смесь, что показывает браузер прозрачностью верхней картины."""
+    a = np.asarray(Image.open(io.BytesIO(bytes(со_светом))).convert('RGB'), np.float32)
+    b = np.asarray(Image.open(io.BytesIO(bytes(без_света))).convert('RGB'), np.float32)
+    return _png(np.rint(b + float(np.clip(доля, 0, 1)) * (a - b)))
+
+
 def импорт():
     t = time.time()
     import раскладка, письмо4, кисть  # noqa: F401
