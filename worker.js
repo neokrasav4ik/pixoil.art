@@ -120,7 +120,7 @@ async function крупно_маслом(m) {
 
 async function писать_маслом(m, K, сторона_) {
   const К = py.globals.get('К');
-  const нач = JSON.parse(К.масло_начать(m.t, m.seed, сторона_, K, 0.5, m.d || 0, m.p == null ? 0.5 : m.p, m.big !== false));
+  const нач = JSON.parse(К.масло_начать(m.t, m.seed, сторона_, K, 0.5, m.d || 0, m.p == null ? 0.6 : m.p, m.big !== false));
   if (нач.K < 2) return null;                                  // холст в одну зону — пишет один маляр здесь
   K = нач.K;
   const бр = []; for (let w = 0; w < K; w++) бр.push(маляр(w));       // воркеры грузятся, пока здесь считается план
@@ -317,7 +317,7 @@ self.onmessage = async (ev) => {
         for (const м of маляры) if (м) м.в.terminate(); маляры.length = 0;
       }
     }
-    const [итог, png, плоско] = ответ || py.globals.get('_писать')(m.t, m.seed, сторона_, m.every || 10, m.p == null ? 0.5 : m.p, m.d || 0, m.big !== false);
+    const [итог, png, плоско] = ответ || py.globals.get('_писать')(m.t, m.seed, сторона_, m.every || 10, m.p == null ? 0.6 : m.p, m.d || 0, m.big !== false);
     const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
     const b2 = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
     шлю({ type: 'done', job: m.job, info: итог, png: b, flat: b2 }, [b, b2]);

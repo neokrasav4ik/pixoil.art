@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '40';
+const V = '41';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -32,7 +32,7 @@ const TXT = {
     impasto: 'Paint', ragged: 'Ragged', smooth: 'smooth', thick: 'Impasto', big: 'Bigger strokes',
     detail: 'Detail', detailOff: 'As is', detailFull: 'Every blade',
     tipDetail: 'How fine the shapes get on top of the cell painting. Each cell is split into smaller parts, down to a single canvas pixel at the far right; shapes of that size are taken from the picture and painted with a wide brush through masking tape, colour by colour. The Stroke slider sets their language: "By cells" gives stepped shapes on a finer grid (small pixels), "By form" gives smooth ones. 0: no fine pass, the painting is as before. Flat areas stay as they are. On fine grids (small cells) the slider also sets how much of the picture gets this pass: at the left only the places where the painting is furthest from the picture, at the far right all of them. Takes extra time, up to about as long again at the far right. It changes only the painting.',
-    tipImpasto: 'How the paint lies. Left: ragged — the brush runs dry inside the stroke, dry and scruffy bristles, torn starts, ends and bodies, the underpainting shows through. Middle: smooth — a thin, opaque, even layer whose strokes are blended into each other, like controlled gouache. Right: impasto — thick paint, the brush is reloaded for every stroke and gives the paint away along it. With the Stroke slider at "By cells" and with big cells the left half simply stays smooth. It changes only the painting, not the grid.',
+    tipImpasto: 'How the paint lies. At 0.2: ragged — the brush runs dry inside the stroke, dry and scruffy bristles, torn starts, ends and bodies, the underpainting shows through; further left the same ragged paint gets thinner, with less relief under the light. At 0.6: smooth — a thin, opaque, even layer whose strokes are blended into each other, like controlled gouache. Right: impasto — thick paint, the brush is reloaded for every stroke and gives the paint away along it. With the Stroke slider at "By cells" and with big cells everything left of smooth simply stays smooth. It changes only the painting, not the grid.',
     tipBig: 'Works when the Stroke slider is at 0.30 or further right. On: the brush is wider than a cell, strokes are longer, a two-cell brush also covers uneven areas and small corrections are made only where really needed — fewer tiny patches, less fine detail (the Detail slider brings it back). Off: strokes keep the size they had before.',
     tipStyle: 'How the brush treats the grid. Left: strokes stay inside their cells and the pixel grid shows. Right: strokes get longer and looser, follow the shapes and cross cell borders. It changes only the painting, not the grid.',
     tipCells: 'How many cells fit along the long side of the picture. Fewer: big cells, a bolder and more general picture. More: small cells, more detail, slower painting. "suggested" is the value picked for this picture.',
@@ -91,7 +91,7 @@ const TXT = {
     impasto: 'Краска', ragged: 'Рвано', smooth: 'гладко', thick: 'Пастозно', big: 'Крупный мазок',
     detail: 'Детализация', detailOff: 'Как есть', detailFull: 'Каждая травинка',
     tipDetail: 'Насколько мелкой становится форма поверх письма по клеткам. Клетка делится на части, у правого края до одного пикселя холста; формы такого размера берутся с картинки и пишутся широкой кистью через малярную ленту, краска за краской. Язык формы задаёт «Мазок»: «по клеткам» даёт ступенчатые формы по мелкой сетке (мелкий пиксель), «по форме» гладкие. 0: прохода нет, письмо прежнее. Ровные места остаются как есть. На мелкой сетке (маленькая клетка) ползунок задаёт ещё и долю картины под этим проходом: слева только места, где письмо дальше всего от картинки, у правого края все. Добавляет времени, в крайнем правом положении примерно ещё столько же. Меняет только письмо.',
-    tipImpasto: 'Как лежит краска. Влево: рвано — краска кончается внутри мазка, сухая и растрёпанная кисть, рваные вход, выход и тело мазка, в просветах виден подмалёвок. Середина: гладко — тонкий кроющий ровный слой, мазки втёрты друг в друга, как контролируемая гуашь. Вправо: пастозно — густая краска, кисть набирает её на каждый мазок заново и отдаёт вдоль него. Когда «Мазок» стоит у края «По клеткам» и при крупной клетке, левая половина ползунка просто остаётся гладкой. Меняет только письмо, сетку не меняет.',
+    tipImpasto: 'Как лежит краска. На 0,2: рвано — краска кончается внутри мазка, сухая и растрёпанная кисть, рваные вход, выход и тело мазка, в просветах виден подмалёвок; левее то же рвано, но краска всё тоньше и под светом меньше густоты. На 0,6: гладко — тонкий кроющий ровный слой, мазки втёрты друг в друга, как контролируемая гуашь. Вправо: пастозно — густая краска, кисть набирает её на каждый мазок заново и отдаёт вдоль него. Когда «Мазок» стоит у края «По клеткам» и при крупной клетке, всё левее «гладко» просто остаётся гладким. Меняет только письмо, сетку не меняет.',
     tipBig: 'Работает, когда «Мазок» стоит на 0,30 и правее. Включено: кисть шире клетки, мазки длиннее, кисть в две клетки идёт и по неровным местам, а мелкие поправки кладутся только там, где без них нельзя — меньше мелких заплаток, меньше мелких подробностей (их возвращает «Детализация»). Выключено: мазки прежнего размера.',
     tipStyle: 'Как кисть обходится с сеткой. Влево: мазки держатся своих клеток, видна пиксельная сетка. Вправо: мазки длиннее и свободнее, идут по форме и переходят границы клеток. Меняет только письмо, сетку не меняет.',
     tipCells: 'Сколько клеток укладывается по длинной стороне картинки. Меньше: крупные клетки, картина обобщённее. Больше: мелкие клетки, больше деталей, письмо дольше. «совет» — значение, подобранное под эту картинку.',
@@ -436,7 +436,7 @@ tIn.addEventListener('change', () => {          // «Мазок» сетку н�
   if (st.busy) st.pending = true;
   else if (hasPainting()) { markStale(); say('s_stale'); }
 });
-const showP = () => { $('pOut').textContent = (+pIn.value).toFixed(2) + (Math.abs(+pIn.value - 0.5) < 0.03 ? ' · ' + L('smooth') : ''); };      // середина ползунка — «гладко»
+const showP = () => { $('pOut').textContent = (+pIn.value).toFixed(2) + (Math.abs(+pIn.value - 0.6) < 0.03 ? ' · ' + L('smooth') : ''); };      // «гладко» — 0,6 (конвейер.К_ГЛАДКО)
 pIn.addEventListener('input', showP);
 bigIn.addEventListener('change', () => {       // «Крупный мазок» сетку не меняет
   if (st.busy) st.pending = true;
@@ -512,7 +512,7 @@ $('reset').addEventListener('click', () => {
   st.busy = false; st.job++; st.image = null; st.imageId++; st.N = 'авто'; st.Nsug = null; st.seed = newSeed();
   st.lastPng = st.lastFlat = null; st.painted = null; st.pending = false; st.schemePng = null; st.file = null; st.mode = null; markStale(false); spReset();
   tIn.value = 0.75; $('tOut').textContent = '0.75';
-  pIn.value = 0.5; showP(); bigIn.checked = true;
+  pIn.value = 0.6; showP(); bigIn.checked = true;
   dIn.value = 0; $('dOut').textContent = '0.00';
   gIn.value = 0.3; $('gOut').textContent = '0.30'; st.smartOn = true;
   sideIn.value = 480; showSide(); kIn.value = 0; showK(); $('w').value = 0; showW(); $('seedOut').textContent = '—';
