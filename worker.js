@@ -109,7 +109,7 @@ async function крупно_маслом(m) {
     else await пустить(сц, кисти);
   }
   await пустить(з['обмен'], null);
-  const виды = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'view', rect: з.полосы[w], surface: 'полуматовое' })));
+  const виды = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'view', rect: з.полосы[w], surface: з['поверхность'] || 'полуматовое' })));
   виды.forEach((d, w) => py.globals.get('_масло_вид')(w, new Uint8Array(d.lit), new Uint8Array(d.flat)));
   for (const м of бр) м.на = null;
   // холсты крупного размера малярам больше не нужны — отпустить память
@@ -144,7 +144,7 @@ async function писать_маслом(m, K, сторона_) {
     if (w < K - 1) порты.push([w + 1, каналы[w].port1]);
     return м.спросить({ cmd: 'init', w, head: JSON.stringify({ ...нач.шапка, 'окно': окна[w] }), band: полосы[w], frameStep: кадр_шаг, ports: порты }, порты.map(p => p[1]));
   }));
-  запись = { 'шапка': нач.шапка, окна, полосы, K, 'пачки': [], 'мазков': 0 };
+  запись = { 'шапка': нач.шапка, окна, полосы, K, 'пачки': [], 'мазков': 0, 'поверхность': нач['поверхность'] || 'полуматовое' };
   const пустить = (сц, кисти) => Promise.all(бр.map((м, w) => (сц[w] && сц[w].length) ? м.спросить({ cmd: 'run', steps: сц[w], brushes: кисти }) : null));
   for (;;) {
     const кисти = JSON.stringify(шаг['кисти']);
@@ -170,7 +170,7 @@ async function писать_маслом(m, K, сторона_) {
   }
   await пустить(шаг['обмен'], null);
   запись['обмен'] = шаг['обмен']; запись['мазков'] = счёт();
-  const виды = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'view', rect: шаг['полосы'][w], surface: 'полуматовое' })));
+  const виды = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'view', rect: шаг['полосы'][w], surface: запись['поверхность'] })));      // свет итога — по «Краске»
   let вышло = 0;
   виды.forEach((d, w) => { py.globals.get('_масло_вид')(w, new Uint8Array(d.lit), new Uint8Array(d.flat)); вышло += JSON.parse(d.info)['вышло'] || 0; });
   for (const м of бр) м.на = null;
