@@ -8,7 +8,7 @@
 <meta property="og:title" content="pixoil.art — any picture, painted in oil">
 <meta property="og:description" content="Turn any picture into an oil painting made of real brush strokes, right in your browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=36">
+<link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
 <header class="top">
@@ -25,6 +25,7 @@
     <div class="drop" id="drop">
       <canvas id="view" width="1" height="1"></canvas>
       <img id="final" alt="" hidden>
+      <div class="lightsw" id="lightSw" role="group"><button type="button" data-light="1" data-t="lightOn" data-t-title="lightOnTitle">☀ With light</button><button type="button" data-light="0" data-t="lightOff" data-t-title="lightOffTitle">Without light</button></div>
       <div class="mapwrap" id="mapwrap"><img id="mapimg" alt=""><canvas id="mapmarks" width="1" height="1"></canvas></div>
       <div class="empty" id="empty">
         <p class="big" data-t="dropTitle">Drop a picture here</p>
@@ -93,7 +94,7 @@
       <button id="dice" type="button" data-t="dice" data-t-title="diceTitle">🎲 Another seed</button>
       <button id="save" type="button" disabled data-t="save" data-t-title="saveTitle">Download PNG</button>
     </div>
-    <div class="dl small"><button class="link" id="saveFlat" type="button" disabled data-t="saveFlat">PNG without relief light</button></div>
+    <div class="dl small" hidden><button class="link" id="saveFlat" type="button" disabled data-t="saveFlat">PNG without relief light</button></div>
     <div class="dl small" id="xpRow"><span data-t="export">Paint the same strokes larger:</span> <button class="link xp" data-k="2" type="button" disabled>×2</button> · <button class="link xp" data-k="3" type="button" disabled>×3</button></div>
 
     <details class="more">
@@ -118,6 +119,6 @@
   </aside>
 </main>
 
-<script type="module" src="app.js?v=39"></script>
+<script type="module" src="app.js?v=40"></script>
 </body>
 </html>

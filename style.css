@@ -40,6 +40,12 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; pa
 .has-image #view { display: block; }
 .has-image.final-on #view { display: none; }
 .has-image.final-on #final { display: block; }
+/* переключатель вида готовой картины: со светом рельефа / без света — в углу поля */
+.lightsw { position: absolute; top: 8px; right: 8px; z-index: 2; display: none; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #1b1714d9; }
+.lightsw button { background: none; border: 0; color: var(--mute); padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.lightsw button.on { background: #ffffff1f; color: var(--ink); }
+.has-image.final-on .lightsw { display: flex; }
+.has-image.map-on .lightsw { display: none; }
 /* «Умный художник»: просмотр карт поверх картинки */
 .mapwrap { display: none; position: relative; max-width: 100%; line-height: 0; }
 .mapwrap img { display: block; max-width: 100%; max-height: min(78vh, 1000px); width: auto; height: auto; }
