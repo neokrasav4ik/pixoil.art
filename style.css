@@ -36,16 +36,23 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; pa
   min-height: min(70vh, 720px); display: grid; place-items: center; overflow: hidden; }
 .drop.over { outline: 2px dashed var(--acc2); outline-offset: -8px; }
 #view, #final { display: none; max-width: 100%; max-height: min(78vh, 1000px); width: auto; height: auto; }
+/* готовая картина: снизу та же картина без света, сверху со светом — ползунок «Свет» меняет прозрачность верхней */
+.fw { display: none; position: relative; }
+.has-image.final-on .fw { display: block; width: fit-content; max-width: 100%; }
+#finalFlat { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.has-image.final-on #finalFlat[src] { display: block; }
+#final { position: relative; }
 .has-image .drop { padding: 0; min-height: 0; }
 .has-image #view { display: block; }
 .has-image.final-on #view { display: none; }
 .has-image.final-on #final { display: block; }
 /* переключатель вида готовой картины: со светом рельефа / без света — в углу поля */
-.lightsw { position: absolute; top: 8px; right: 8px; z-index: 2; display: none; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #1b1714d9; }
-.lightsw button { background: none; border: 0; color: var(--mute); padding: 4px 10px; cursor: pointer; font-size: 13px; }
-.lightsw button.on { background: #ffffff1f; color: var(--ink); }
+.lightsw { position: absolute; top: 8px; right: 8px; z-index: 2; display: none; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #1b1714d9; color: var(--ink); font-size: 13px; }
+.lightsw input { width: 120px; margin: 0; }
+.lightsw output { min-width: 3.2em; text-align: right; color: var(--mute); font-variant-numeric: tabular-nums; }
 .has-image.final-on .lightsw { display: flex; }
 .has-image.map-on .lightsw { display: none; }
+.has-image.map-on .fw { display: none; }
 /* «Умный художник»: просмотр карт поверх картинки */
 .mapwrap { display: none; position: relative; max-width: 100%; line-height: 0; }
 .mapwrap img { display: block; max-width: 100%; max-height: min(78vh, 1000px); width: auto; height: auto; }
@@ -121,7 +128,7 @@ code { font-size: 12px; }
 /* настройки изменены после письма: картина устарела — «Писать» подсвечена, сетку можно сравнить по щелчку */
 .primary.again { box-shadow: 0 0 0 3px #f0c98766; animation: again 1.6s ease-in-out infinite; }
 @keyframes again { 50% { box-shadow: 0 0 0 6px #f0c98722; } }
-.stale #final { opacity: .72; }
+.stale .fw { opacity: .72; }
 .stale #scheme, .stale #final, .stale #view { cursor: pointer; }
 .ctl.check { display: flex; align-items: center; gap: 6px; font-size: 15px; margin-top: -4px; }
 .ctl.check input { margin: 0; }

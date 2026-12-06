@@ -14,7 +14,7 @@ function showK(real) { $('kOut').textContent = +kIn.value ? kIn.value : L('auto'
 const st = {
   worker: null, ready: false, busy: false, job: 0, sentImageTo: null,
   image: null, imageId: 0, smartOn: true, N: 'авто', Nsug: null, seed: newSeed(), lastPng: null, name: 'pixoil',
-  lit: (() => { try { return localStorage.getItem('pixoilLit') !== '0'; } catch (e) { return true; } })(),      // вид готовой картины: со светом рельефа / без
+  light: (() => { try { const v = localStorage.getItem('pixoilLight'); return v == null ? 1 : Math.min(1, Math.max(0, +v)); } catch (e) { return 1; } })(),      // свет на готовой картине 0…1 (1 — полуматовый, как письмо)
   t0: 0, total: 0, stages: [], lastN: 0,
 };
 
@@ -40,10 +40,9 @@ const TXT = {
     tipCanvas: 'Size of the painting in pixels. A smaller canvas paints faster; a bigger one needs more memory. Leftmost is auto: picked from the grid.',
     tipPaints: 'How many paints are mixed on the palette. More paints: closer colours; fewer: a more poster-like picture. Leftmost is auto: picked from the picture and the grid.',
     leaves: (i) => `, merged into ${i.n} cells of different sizes`,
-    dice: '🎲 Another seed', diceTitle: 'Paint again with a different hand (new random seed)', save: 'Download PNG', saveTitle: 'Downloads the painting as shown: with or without relief light (switch in the corner of the painting)',
+    dice: '🎲 Another seed', diceTitle: 'Paint again with a different hand (new random seed)', save: 'Download PNG', saveTitle: 'Downloads the painting as shown, with the relief light set in the corner of the painting',
     reset: '↺ Start over', resetTitle: 'Clear the picture and settings, stop painting',
-    saveFlat: 'PNG without relief light', lightOn: '☀ With light', lightOff: 'Without light',
-    lightOnTitle: 'The finished painting under relief light: paint ridges catch the light', lightOffTitle: 'The same painting without relief light: colour only, as while painting', export: 'Paint the same strokes larger:',
+    saveFlat: 'PNG without relief light', light: '☀ Light', lightTitle: 'Relief light on the finished painting: 0 — no light, colour only (as while painting); 100 % — semi-matte light, the paint ridges catch it. Changes only the view and the downloaded PNG, not the painting', export: 'Paint the same strokes larger:',
     s_xprog: (k, s) => `Repainting at ×${k}: ${s} s (×2 takes about 5–10 min, ×3 about 15–20 min)`,
     s_xdone: (i, s) => `Large version ready: ${i.W} × ${i.H}, ${s} s`,
     workers: 'Painters at once', tipWorkers: 'Big grids are painted by several workers side by side, one per CPU core; the picture is exactly the same. Leftmost is auto: picked by your device.',
@@ -100,10 +99,9 @@ const TXT = {
     tipCanvas: 'Размер картины в пикселях. Чем меньше холст, тем быстрее письмо; чем больше, тем больше памяти. Крайнее левое — авто: по сетке.',
     tipPaints: 'Сколько красок смешано на палитре. Больше красок — точнее цвет, меньше — плакатнее. Крайнее левое — авто: по картинке и сетке.',
     leaves: (i) => `, собрана в ${i.n} клеток разного размера`,
-    dice: '🎲 Другой сид', diceTitle: 'Написать заново другой рукой (новый случайный сид)', save: 'Скачать PNG', saveTitle: 'Скачивает картину так, как она показана: со светом рельефа или без (переключатель в углу картины)',
+    dice: '🎲 Другой сид', diceTitle: 'Написать заново другой рукой (новый случайный сид)', save: 'Скачать PNG', saveTitle: 'Скачивает картину так, как она показана: со светом рельефа, выставленным в углу картины',
     reset: '↺ Сначала', resetTitle: 'Убрать картинку и настройки, остановить письмо',
-    saveFlat: 'PNG без света рельефа', lightOn: '☀ Со светом', lightOff: 'Без света',
-    lightOnTitle: 'Готовая картина под светом рельефа: валики краски ловят свет', lightOffTitle: 'Та же картина без света рельефа: только цвет, как по ходу письма', export: 'Переписать те же мазки крупнее:',
+    saveFlat: 'PNG без света рельефа', light: '☀ Свет', lightTitle: 'Свет рельефа на готовой картине: 0 — без света, только цвет (как по ходу письма); 100 % — полуматовый свет, валики краски ловят его. Меняет только вид и скачанный PNG, не письмо', export: 'Переписать те же мазки крупнее:',
     s_xprog: (k, s) => `Переписываю в ×${k}: ${s} с (×2 — около 5–10 мин, ×3 — около 15–20 мин)`,
     s_xdone: (i, s) => `Большая версия готова: ${i.W} × ${i.H}, ${s} с`,
     workers: 'Маляров сразу', tipWorkers: 'Большие сетки пишут несколько воркеров рядом, по одному на ядро процессора; картина выходит точно та же. Крайнее левое — авто: по устройству.',
@@ -249,6 +247,9 @@ function onMsg(w, m) {
       if (st.pending) { st.pending = false; markStale(); run(false); }   // ползунки двигали во время письма — только сетка
       break;
     }
+    case 'blend':                // смесь света для «Скачать PNG»
+      download(m.png, '_light' + Math.round(m.k * 100));
+      break;
     case 'xprog':
       say('s_xprog', [st.xk, secs()], m.frac);
       break;
@@ -301,22 +302,27 @@ async function showTile(m) {
   bmp.close();
 }
 // готовая картинка — настоящий <img>: правой кнопкой «открыть в новой вкладке» / «сохранить как» в полном размере
-// вид готовой картины по переключателю в углу поля: со светом рельефа (итог) или без света (только цвет)
-function finalBuf() { return (st.lit || !st.lastFlat) ? st.lastPng : st.lastFlat; }
+// готовая картина: под ней та же без света (st.lastFlat), ползунок «Свет» в углу поля — прозрачность картины со светом.
+// Смесь в sRGB, как у прозрачности браузера; скачивается та же смесь (её считает воркер, `конвейер.смесь_света`).
 function showFinal(buf) {
-  const img = $('final');
+  const img = $('final'), flat = $('finalFlat');
   if (buf) {
     if (img.src) URL.revokeObjectURL(img.src);
-    img.src = URL.createObjectURL(new Blob([finalBuf() || buf], { type: 'image/png' }));
+    img.src = URL.createObjectURL(new Blob([buf], { type: 'image/png' }));
+    if (flat.src) URL.revokeObjectURL(flat.src);
+    if (st.lastFlat) flat.src = URL.createObjectURL(new Blob([st.lastFlat], { type: 'image/png' })); else flat.removeAttribute('src');
   }
   img.hidden = false; document.body.classList.add('final-on'); lightSync();
 }
-function lightSync() { document.querySelectorAll('#lightSw button').forEach(b => b.classList.toggle('on', (b.dataset.light === '1') === st.lit)); }
-document.querySelectorAll('#lightSw button').forEach(b => b.addEventListener('click', (e) => {
-  e.stopPropagation(); st.lit = b.dataset.light === '1';
-  try { localStorage.setItem('pixoilLit', st.lit ? '1' : '0'); } catch (err) { /* без хранилища — до перезагрузки */ }
-  if (st.lastPng && document.body.classList.contains('final-on')) showFinal(finalBuf()); else lightSync();
-}));
+const lightIn = $('light');
+function lightSync() {
+  const k = $('finalFlat').getAttribute('src') ? st.light : 1;
+  $('final').style.opacity = k < 1 ? String(k) : ''; lightIn.value = st.light; $('lightOut').textContent = Math.round(st.light * 100) + ' %';
+}
+lightIn.addEventListener('input', () => { st.light = +lightIn.value; lightSync(); });
+lightIn.addEventListener('change', () => { try { localStorage.setItem('pixoilLight', String(st.light)); } catch (e) { /* без хранилища — до перезагрузки */ } });
+$('lightSw').addEventListener('click', (e) => e.stopPropagation());
+lightIn.value = st.light; $('lightOut').textContent = Math.round(st.light * 100) + ' %';      // выбор прошлого раза
 function hideFinal() { document.body.classList.remove('final-on'); }
 function setImg(img, buf) {
   if (img.src) URL.revokeObjectURL(img.src);
@@ -471,7 +477,12 @@ function download(buf, suffix) {
   a.download = `${st.name}_pixoil_N${st.N}${+gIn.value > 0 ? '_g' + (+gIn.value).toFixed(2) : ''}_t${(+tIn.value).toFixed(2)}_p${(+pIn.value).toFixed(2)}${bigIn.checked ? '' : 's'}${+dIn.value > 0 ? '_d' + (+dIn.value).toFixed(2) : ''}_${st.seed}${suffix}.png`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-$('save').addEventListener('click', () => download(finalBuf(), st.lit || !st.lastFlat ? '' : '_flat'));      // как показано
+// скачать как показано: свет 100 % — картина со светом, 0 — без света, между ними — смесь из воркера
+$('save').addEventListener('click', () => {
+  const k = st.lastFlat ? st.light : 1;
+  if (k >= 1) download(st.lastPng, ''); else if (k <= 0) download(st.lastFlat, '_flat');
+  else st.worker.postMessage({ cmd: 'blend', job: st.job, k, lit: st.lastPng.slice(0), flat: st.lastFlat.slice(0) });
+});
 // «без света» — не скачивать, а открыть в новой вкладке в полном размере.
 // blob: URL своего же сайта открывается в Chrome и Firefox (data: URL верхним окном заблокирован);
 // window.open вызываем прямо в обработчике клика, без noopener — иначе Chrome не отдаёт blob новой вкладке.
