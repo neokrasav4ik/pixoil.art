@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '36';
+const V = '37';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -14,7 +14,7 @@ function showK(real) { $('kOut').textContent = +kIn.value ? kIn.value : L('auto'
 const st = {
   worker: null, ready: false, busy: false, job: 0, sentImageTo: null,
   image: null, imageId: 0, smartOn: true, N: 'авто', Nsug: null, seed: newSeed(), lastPng: null, name: 'pixoil',
-  t0: 0, total: 0,
+  t0: 0, total: 0, stages: [], lastN: 0,
 };
 
 
@@ -62,8 +62,12 @@ const TXT = {
     s_done: (n, s, i) => `Done: ${n} strokes in ${s} s · grid ${i.W} × ${i.H}`,
     s_err: 'Something went wrong', s_open: 'Could not open this picture.',
     cellsVal: (n, tip) => `${n} cells` + (tip ? ' · suggested' : ''), auto: 'auto',
-    sp: 'Smart painter (experiment)', spSave: 'Download the map files',
-    tipSp: 'An experiment, off by default. When on, the picture is analysed right in your browser: four small neural networks (about 80 MB, downloaded once and kept by the browser) find what is where, how far it is, where the light and the main subject are. You can look at the maps as layers over the picture and point at the main subject yourself. The painting itself is still the usual one: the new brushwork that uses these maps comes in the next steps. Your picture never leaves your device.',
+    sp: 'Smart painter (experiment)', spSave: 'Download the map files', spBudget: 'Strokes:',
+    tipSpBudget: 'About how many strokes the smart painter lays: the planner splits them between the areas itself, more where the main subject is. Fewer strokes mean a wider brush.',
+    sp_wait: 'The analysis is not finished yet: press Paint when the map of areas is ready.',
+    sp_stage: (name, n, s) => `Stage "${name}" done · stroke ${n} · ${s} s`,
+    sp_done: (i, s) => `Done: ${i['мазков']} strokes (asked for ${i['бюджет']}) in ${s} s · ${i.W} × ${i.H}`,
+    tipSp: 'An experiment, off by default. When on, the picture is analysed right in your browser: four small neural networks (about 80 MB, downloaded once and kept by the browser) find what is where, how far it is, where the light and the main subject are. You can look at the maps as layers over the picture and point at the main subject yourself. Paint then uses the new painter: it works from the areas of the map in canvas pixels, not from the cells. For now it is only a frame: the areas are simply covered with strokes in two stages, there is no fine brushwork yet, and the greyed-out sliders are not used. Your picture never leaves your device.',
     sp_pixel: 'Off: with large cells and the stroke "By cells" the picture is painted pixel-style, the smart painter does not work there. Move Stroke to the right or make the grid finer.',
     sp_python: 'Analysis: starting…', sp_open: 'Analysis: reading the picture…', sp_weights: (mb) => `Analysis: downloading the networks (${mb} MB, once)…`,
     sp_net: (n) => `Analysis: network "${n}"…`, sp_faces: 'Analysis: faces…', sp_map: 'Analysis: building the map of areas…', sp_main: 'Moving the main subject…',
@@ -117,8 +121,12 @@ const TXT = {
     s_done: (n, s, i) => `Готово: ${n} мазков за ${s} с · сетка ${i.W} × ${i.H}`,
     s_err: 'Что-то пошло не так', s_open: 'Не получилось открыть эту картинку.',
     cellsVal: (n, tip) => `${n} клеток` + (tip ? ' · совет' : ''), auto: 'авто',
-    sp: 'Умный художник (эксперимент)', spSave: 'Скачать файлы карты',
-    tipSp: 'Эксперимент, по умолчанию выключен. Если включить, картинка разбирается прямо в браузере: четыре небольшие нейросети (около 80 МБ, качаются один раз и остаются в браузере) находят, что где изображено, что ближе и что дальше, где свет и где главное. Карты можно посмотреть слоями поверх картинки и самому показать главное. Само письмо пока прежнее: новый мазок, который пишет по этим картам, появится на следующих шагах. Картинка не покидает ваше устройство.',
+    sp: 'Умный художник (эксперимент)', spSave: 'Скачать файлы карты', spBudget: 'Мазков:',
+    tipSpBudget: 'Около скольких мазков положит умный художник: планировщик сам делит их между областями, в главном больше. Чем меньше мазков, тем шире кисть.',
+    sp_wait: 'Анализ ещё не закончен: нажмите «Писать», когда карта областей будет готова.',
+    sp_stage: (name, n, s) => `Стадия «${name}» готова · мазок ${n} · ${s} с`,
+    sp_done: (i, s) => `Готово: ${i['мазков']} мазков (просили ${i['бюджет']}) за ${s} с · ${i.W} × ${i.H}`,
+    tipSp: 'Эксперимент, по умолчанию выключен. Если включить, картинка разбирается прямо в браузере: четыре небольшие нейросети (около 80 МБ, качаются один раз и остаются в браузере) находят, что где изображено, что ближе и что дальше, где свет и где главное. Карты можно посмотреть слоями поверх картинки и самому показать главное. «Писать» тогда пишет новым письмом: от областей карты в пикселях холста, а не от клеток. Пока это только каркас: области просто закрываются ходами в две стадии, живописи в нём ещё нет, а серые ползунки новому письму не указ. Картинка не покидает ваше устройство.',
     sp_pixel: 'Выключено: при крупной клетке и мазке «по клеткам» картина пишется пиксельно, умный художник там не работает. Сдвиньте «Мазок» вправо или сделайте сетку мельче.',
     sp_python: 'Анализ: запускаюсь…', sp_open: 'Анализ: читаю картинку…', sp_weights: (mb) => `Анализ: загружаю сети (${mb} МБ, один раз)…`,
     sp_net: (n) => `Анализ: сеть «${n}»…`, sp_faces: 'Анализ: лица…', sp_map: 'Анализ: собираю карту областей…', sp_main: 'Переношу главное…',
@@ -208,7 +216,7 @@ function onMsg(w, m) {
       break;
     }
     case 'frame':
-      st.total = m.total;
+      st.total = m.total; st.lastN = m.n;
       showPng(m.png);
       say('s_frame', [m.n, secs()], m.n / Math.max(m.total, m.n * 1.1));
       break;
@@ -216,16 +224,23 @@ function onMsg(w, m) {
       showTile(m);
     // fallthrough
     case 'prog':
-      st.total = m.total;
+      st.total = m.total; st.lastN = m.n;
       say('s_frame', [m.n, secs()], m.n / Math.max(m.total, m.n * 1.1));
       break;
+    case 'stagepng':             // умный художник: снимок холста на границе стадии
+      st.stages.push({ name: m.name, index: m.index, png: m.png, flat: m.flat }); window.__pixoilStages = st.stages;
+      showPng(m.flat);
+      say('sp_stage', [m.name, st.lastN || 0, secs()], null);
+      break;
+    case 'note': console.warn(m.message); break;
     case 'done': {
       st.busy = false; setPainting(false);
       showPng(m.png);
       st.lastPng = m.png; st.lastFlat = m.flat;
       showFinal(m.png);
       $('save').disabled = $('saveFlat').disabled = false;
-      const i = m.info;
+      const i = m.info; window.__pixoilInfo = i;
+      if (i['режим'] === 'умный') say('sp_done', [i, secs()]); else
       say('s_done', [i['мазков'], secs(), { W: i.W, H: i.H }]);
       st.painted = st.worker; setExport(i['экспорт'] !== false); spAfterPaint();
       if (st.pending) { st.pending = false; markStale(); run(false); }   // ползунки двигали во время письма — только сетка
@@ -301,6 +316,8 @@ function setImg(img, buf) {
 // paint=false — только раскладка (сетка для предпросмотра), paint=true — раскладка (если нужна) и письмо
 function run(paint) {
   if (!st.image) return;
+  const smart = paint && spSmart();         // галочка включена и карта готова — пишет новое письмо
+  if (paint && sp.on && !smart && sp.state === 'loading') { spNote('sp_wait'); return; }      // анализ ещё идёт: письмо только по кнопке, когда карта готова
   if (st.busy) makeWorker();                // письмо нельзя прервать изнутри — новый воркер (Python из кэша)
   st.busy = !!paint; st.job++; st.t0 = performance.now();
   setPainting(st.busy);
@@ -310,6 +327,11 @@ function run(paint) {
   const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, p: +pIn.value, big: bigIn.checked, d: +dIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
     cores: navigator.hardwareConcurrency || 2, mem: navigator.deviceMemory || 0, mobile: MOBILE, workers: +$('w').value };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
+  if (paint) { st.stages = []; window.__pixoilStages = st.stages; st.lastN = 0; document.body.classList.toggle('sp-painted', !!smart); }
+  if (smart) {                              // карта областей уходит воркеру письма (один раз на карту и воркер)
+    msg.smart = { budget: +$('spBudget').value, mapId: sp.mapId };
+    if (sp.sentMapTo !== st.worker || sp.sentMapId !== sp.mapId) { msg.smart.map = { npz: sp.map.npz.slice(0), json: sp.map.json.slice(0) }; sp.sentMapTo = st.worker; sp.sentMapId = sp.mapId; }
+  }
   st.worker.postMessage(msg);
   if (!st.ready) say('s_wait');
 }
@@ -495,7 +517,7 @@ const SP_EN = { 'не знаю': 'unknown', 'лицо': 'face', 'кожа': 'ski
   'свет': 'light', 'вертикаль': 'vertical', 'указано': 'picked', 'выступ на месте': 'small object', 'рукотворная масса': 'building mass', 'ближняя масса': 'near mass', 'запасной': 'fallback' };
 const spName = (k) => (lang === 'ru' ? k : (SP_EN[k] || k));
 const SP_LAYERS = ['области', 'крупные', 'план', 'массы', 'главное', 'уверенность', 'направления', 'нейтрально'];
-const sp = { on: false, worker: null, job: 0, state: 'off', forImage: -1, info: null, layers: {}, ids: null, map: null, auto: null, layer: 'off', note: null, t0: 0 };
+const sp = { on: false, worker: null, job: 0, state: 'off', forImage: -1, info: null, layers: {}, ids: null, map: null, mapId: 0, mapN: 0, sentMapTo: null, sentMapId: 0, auto: null, layer: 'off', note: null, t0: 0 };
 const spBox = $('sp');
 
 function spPixel() { return !!st.mode && st.mode !== 'масло' && +tIn.value < 0.3; }     // пиксельное письмо: крупная клетка и мазок «по клеткам»
@@ -512,12 +534,13 @@ function spSync() {
   spBox.disabled = px;
   if (px) { if (sp.on) { spBox.checked = false; spOff(); } spNote('sp_pixel'); }
   else if (sp.note && sp.note[0] === 'sp_pixel') spNote(null);
+  spControls();
 }
 function spKill() { if (sp.worker) { sp.worker.terminate(); sp.worker = null; } }
 function spOff() {
   sp.on = false; spKill(); sp.job++; sp.state = 'off'; sp.info = null; sp.layers = {}; sp.ids = null; sp.map = null; sp.auto = null; sp.forImage = -1;
   spShow('off'); $('spMap').hidden = true; if (!spPixel()) spNote(null);
-  window.__pixoilMap = null;
+  window.__pixoilMap = null; spControls();
 }
 function spWorker() {
   if (sp.worker) return sp.worker;
@@ -547,10 +570,10 @@ function spMsg(m) {
     else spNote('sp_' + m.stage, [], m.stage === 'map' ? 0.75 : m.stage === 'faces' ? 0.7 : null);
   } else if (m.type === 'amap') {
     const first = !sp.info || sp.state !== 'ready';
-    sp.info = m.info; Object.assign(sp.layers, m.layers); sp.ids = { a: new Uint16Array(m.ids.buf), w: m.ids.w, h: m.ids.h }; sp.map = m.map; sp.state = 'ready';
+    sp.info = m.info; Object.assign(sp.layers, m.layers); sp.ids = { a: new Uint16Array(m.ids.buf), w: m.ids.w, h: m.ids.h }; sp.map = m.map; sp.mapId = ++sp.mapN; sp.state = 'ready';
     if (first && !m.info['указано']) sp.auto = { info: m.info, main: m.layers['главное'], map: m.map };
     window.__pixoilMap = { info: sp.info, map: sp.map, layers: sp.layers };       // для проверок: карта сайта против карты стенда
-    $('spMap').hidden = false; spNote(null); spPanel(); spShow(sp.layer);
+    $('spMap').hidden = st.busy; spNote(null); spPanel(); spShow(sp.layer);
   } else if (m.type === 'atime') { sp.T = m.T; sp.netBytes = m.net_bytes; window.__pixoilMapTime = { T: m.T, net_bytes: m.net_bytes }; spPanel(); }
   else if (m.type === 'araw') window.__pixoilRaw = m.raw;
   else if (m.type === 'aerror') spFail(m.message);
@@ -574,7 +597,17 @@ function spLegend() {
   }
   $('spMain').hidden = sp.layer !== 'главное'; $('spMainHint').textContent = L('sp_mainHint'); $('spAuto').hidden = !i['указано']; $('spAuto').textContent = L('sp_auto');
 }
+// новое письмо пишет, когда галочка включена, карта этой картинки готова и письмо не пиксельное
+function spSmart() { return sp.on && sp.state === 'ready' && sp.forImage === st.imageId && !!sp.map && !spPixel(); }
+// ползунки, которых новое письмо пока не слушает, при галочке неактивны (чтобы не обманывать); сетка и холст остаются: от них размер холста
+const SP_OFF = ['t', 'p', 'big', 'd', 'g', 'k'];
+function spControls() {
+  const on = sp.on && !spPixel();
+  document.body.classList.toggle('sp-paint', on); $('spPaint').hidden = !on;
+  for (const id of SP_OFF) { const e = $(id); e.disabled = on; const c = e.closest('.ctl'); if (c) c.classList.toggle('sp-off', on); }
+}
 function spShow(k) {
+  if (k !== 'off' && st.busy) k = 'off';        // замечание приёмки шага 2: во время письма слой не открывается (он закрывал бы холст с ходом письма)
   if (k !== 'off' && !sp.layers[k]) k = 'off';
   sp.layer = k; document.body.classList.toggle('map-on', k !== 'off'); document.body.classList.toggle('map-pick', k === 'главное');
   document.querySelectorAll('#spLayers button').forEach((b, n) => b.classList.toggle('on', ['off', ...SP_LAYERS][n] === k));
@@ -604,14 +637,14 @@ $('mapwrap').addEventListener('mousemove', (e) => {
 $('mapwrap').addEventListener('mouseleave', () => { $('mapread').textContent = ''; });
 // щелчок по слою «главное» — указать главное вручную (пожелание: и автомат, и указание)
 $('mapwrap').addEventListener('click', (e) => {
-  if (sp.layer !== 'главное' || sp.state !== 'ready' || !sp.auto) return;
+  if (sp.layer !== 'главное' || sp.state !== 'ready' || !sp.auto || st.busy) return;      // во время письма щелчок не принимается (замечание приёмки шага 2)
   const [x, y] = spAt(e), job = ++sp.job, msg = { cmd: 'main', job, x, y };
   if (!sp.worker) msg.restore = { npz: sp.auto.map.npz.slice(0), json: sp.auto.map.json.slice(0), png: st.image.slice(0) };     // поток был отпущен перед письмом
   spNote('sp_main'); spWorker().postMessage(msg);
 });
 $('spAuto').addEventListener('click', () => {
-  if (!sp.auto) return;
-  sp.job++; sp.info = sp.auto.info; sp.layers['главное'] = sp.auto.main; sp.map = sp.auto.map; window.__pixoilMap = { info: sp.info, map: sp.map, layers: sp.layers };
+  if (!sp.auto || st.busy) return;
+  sp.job++; sp.info = sp.auto.info; sp.layers['главное'] = sp.auto.main; sp.map = sp.auto.map; sp.mapId = ++sp.mapN; window.__pixoilMap = { info: sp.info, map: sp.map, layers: sp.layers };
   if (sp.worker) sp.worker.postMessage({ cmd: 'main', job: -1, x: null, y: null });
   spNote(null); spPanel(); spShow(sp.layer);
 });
@@ -621,11 +654,12 @@ $('spSave').addEventListener('click', () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type })); a.download = st.name + '_map' + ext; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 });
-spBox.addEventListener('change', () => { if (spBox.checked) { sp.on = true; spStart(); } else spOff(); });
+spBox.addEventListener('change', () => { if (spBox.checked) { sp.on = true; spControls(); spStart(); } else spOff(); if (hasPainting()) { markStale(); say('s_stale'); } });
+$('spBudget').addEventListener('change', () => { if (st.busy) st.pending = true; else if (hasPainting()) { markStale(); say('s_stale'); } });
 function spNewImage() { if (sp.on) { spKill(); sp.state = 'off'; sp.forImage = -1; sp.auto = null; sp.info = null; sp.layers = {}; spShow('off'); $('spMap').hidden = true; spStart(); } }
 // перед письмом поток анализа отпускается: память сетей и его Python свободны, слои и карта остаются у страницы
-function spBeforePaint() { if (sp.worker) { spKill(); sp.job++; if (sp.state === 'loading') { sp.state = 'off'; sp.forImage = -1; spNote('sp_paused'); } } spShow('off'); }
-function spAfterPaint() { if (sp.on && sp.state !== 'ready') spStart(); }
+function spBeforePaint() { if (sp.worker) { spKill(); sp.job++; if (sp.state === 'loading') { sp.state = 'off'; sp.forImage = -1; spNote('sp_paused'); } } spShow('off'); $('spMap').hidden = true; }      // слои на время письма убраны
+function spAfterPaint() { if (sp.on && sp.state !== 'ready') spStart(); if (sp.on && sp.state === 'ready') $('spMap').hidden = false; }
 function spReset() { spBox.checked = false; spOff(); spBox.disabled = false; spNote(null); }
 function spLang() { if (sp.note) spNote(...sp.note); if (sp.state === 'ready') spPanel(); if (sp.layer === 'главное') spMarks(); }
 

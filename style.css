@@ -119,3 +119,8 @@ code { font-size: 12px; }
 .stale #scheme, .stale #final, .stale #view { cursor: pointer; }
 .ctl.check { display: flex; align-items: center; gap: 6px; font-size: 15px; margin-top: -4px; }
 .ctl.check input { margin: 0; }
+
+/* «Умный художник», шаг 3а: ползунки, которых новое письмо пока не слушает, при галочке неактивны; экспорт крупнее скрыт */
+body.sp-paint .ctl.sp-off { opacity: .4; }
+body.sp-paint #xpRow { display: none; }
+.sp select { background: var(--bg, #1b1b1b); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 1px 4px; font: inherit; }

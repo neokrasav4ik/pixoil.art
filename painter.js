@@ -96,8 +96,12 @@ self.onmessage = async (ev) => {
       ф.М.в_начать(m.head);
       шлю({ type: 'inited', id: m.id });
     } else if (m.cmd === 'run') {
-      await сценарий(m.steps, m.brushes);
+      const своя = полоса;
+      if (m.band) полоса = m.band;              // умный художник, пачка «один»: маляр 0 пишет по всему холсту — кадры во весь холст
+      try { await сценарий(m.steps, m.brushes); } finally { полоса = своя; }
       шлю({ type: 'ran', id: m.id, n: мазков });
+    } else if (m.cmd === 'info') {
+      шлю({ type: 'info', id: m.id, info: ф.М.в_сведения() });
     } else if (m.cmd === 'cells') {
       const r = m.rect, b = буфер(ф._клетки(r[0], r[1], r[2], r[3]));
       шлю({ type: 'cells', id: m.id, rect: r, buf: b }, [b]);
@@ -109,6 +113,8 @@ self.onmessage = async (ev) => {
       шлю({ type: 'mapped', id: m.id });
     } else if (m.cmd === 'holes') {
       шлю({ type: 'holes', id: m.id, json: ф.М.в_дыры(JSON.stringify(m.zones), m.args[0], m.args[1], m.args[2]) });
+    } else if (m.cmd === 'gaps') {            // умный художник: просветы до грунта по ячейкам холста
+      шлю({ type: 'gaps', id: m.id, json: ф.М.в_просветы(JSON.stringify(m.zones), m.args[0], m.args[1], m.args[2]) });
     } else if (m.cmd === 'view') {
       const r = m.rect;
       const a = буфер(ф._вид(r[0], r[1], r[2], r[3], m.surface || undefined));
