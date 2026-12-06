@@ -78,6 +78,7 @@
     <div class="ctl sp" id="spBox">
       <label class="check"><input type="checkbox" id="sp"> <span data-t="sp">Smart painter (experiment)</span> <span class="tip" tabindex="0" data-t-tip="tipSp">?</span></label>
       <p class="small spnote" id="spNote" hidden></p>
+      <p class="small" id="spPaint" hidden><label><span data-t="spBudget">Strokes:</span> <select id="spBudget"><option>30</option><option>100</option><option selected>300</option><option>1000</option><option>3000</option></select></label> <span class="tip" tabindex="0" data-t-tip="tipSpBudget">?</span></p>
       <div id="spMap" hidden>
         <div class="layers" id="spLayers"></div>
         <p class="small" id="spLegend"></p>
@@ -93,7 +94,7 @@
       <button id="save" type="button" disabled data-t="save" data-t-title="saveTitle">Download PNG</button>
     </div>
     <div class="dl small"><button class="link" id="saveFlat" type="button" disabled data-t="saveFlat">PNG without relief light</button></div>
-    <div class="dl small"><span data-t="export">Paint the same strokes larger:</span> <button class="link xp" data-k="2" type="button" disabled>×2</button> · <button class="link xp" data-k="3" type="button" disabled>×3</button></div>
+    <div class="dl small" id="xpRow"><span data-t="export">Paint the same strokes larger:</span> <button class="link xp" data-k="2" type="button" disabled>×2</button> · <button class="link xp" data-k="3" type="button" disabled>×3</button></div>
 
     <details class="more">
       <summary data-t="more">More settings</summary>
@@ -117,6 +118,6 @@
   </aside>
 </main>
 
-<script type="module" src="app.js?v=36"></script>
+<script type="module" src="app.js?v=37"></script>
 </body>
 </html>

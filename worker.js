@@ -2,7 +2,7 @@
 import { loadPyodide } from './pyodide/pyodide.mjs';
 
 const V = new URL(import.meta.url).searchParams.get('v') || '';
-let py = null, ключ = null, сторона = 0;
+let py = null, ключ = null, сторона = 0, работа = 0, карта_ид = null;
 const шлю = (m, t) => self.postMessage(m, t || []);
 
 async function старт() {
@@ -19,6 +19,10 @@ async function старт() {
   py.globals.set('_кадр_js', (png, n, всего) => {
     const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
     шлю({ type: 'frame', png: b, n, total: всего }, [b]);
+  });
+  py.globals.set('_стадия_js', (имя, номер, png, плоско) => {
+    const a = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength), b = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
+    шлю({ type: 'stagepng', job: работа, name: имя, index: номер, png: a, flat: b }, [a, b]);
   });
   await py.runPythonAsync(`
 import sys
@@ -45,6 +49,19 @@ def _масло_крупно(k, n, сек):
 def _масло_итог(вышло):
     инфо, png, плоско = К.масло_итог(вышло)
     return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png), to_js(плоско)])
+# «Умный художник», шаг 3а: новое письмо (только при включённой галочке)
+import json as _json
+def _умно_карта(npz, js): return _json.dumps(К.умно_карта(npz.to_bytes(), js.to_bytes()), ensure_ascii=False)
+def _стадия(имя, номер, png, плоско): _стадия_js(имя, номер, to_js(png), to_js(плоско))
+def _умно_писать(бюджет, сид, каждые):
+    инфо, png, плоско = К.умно_писать(бюджет, сид, _кадр, _стадия, каждые=каждые)
+    return to_js([_json.dumps(инфо, ensure_ascii=False), to_js(png), to_js(плоско)])
+def _умно_вид(w, a, b): К.умно_вид(w, a.to_bytes(), b.to_bytes())
+def _умно_снимок():
+    png, плоско = К.умно_снимок(); return to_js([to_js(png), to_js(плоско)])
+def _умно_итог(вышло):
+    инфо, png, плоско = К.умно_итог(вышло)
+    return to_js([_json.dumps(инфо, ensure_ascii=False), to_js(png), to_js(плоско)])
 `);
   шлю({ type: 'ready' });
 }
@@ -160,6 +177,61 @@ async function писать_маслом(m, K, сторона_) {
   return py.globals.get('_масло_итог')(вышло);
 }
 
+// ---------- «Умный художник», шаг 3а: новое письмо бригадой ----------
+// План и расклад — конвейер.умно_* (py/письмо/умный_план.py, умные_ядра.py). Маляр 0 держит весь холст и кладёт длинные
+// ходы через несколько полос, остальные — свои полосы; на границе каждой стадии маляры сдают вид своих полос — снимок холста.
+// Итог бит в бит тот же, что у одного маляра. Экспорт крупнее в новом режиме скрыт до шага 9 (запись = null).
+async function писать_умно(m, K) {
+  const К = py.globals.get('К'), ум = m.smart;
+  const нач = JSON.parse(К.умно_начать(ум.budget, m.seed, K));
+  if (нач.K < 2) { К.умно_бросить(); return null; }           // холст в одну полосу — пишет один маляр здесь
+  K = нач.K;
+  const бр = []; for (let w = 0; w < K; w++) бр.push(маляр(w));
+  let всего = нач['всего'], был = 0;
+  const счёт = () => бр.reduce((s, м) => s + м.n, 0);
+  for (const м of бр) {
+    м.n = 0;
+    м.на = (d) => {
+      if (d.type === 'tile') шлю({ type: 'tile', job: m.job, rgba: d.rgba, tw: d.tw, th: d.th, at: d.at, n: счёт(), total: Math.max(всего, счёт()) }, [d.rgba]);
+      else if (performance.now() - был > 500) { был = performance.now(); шлю({ type: 'prog', job: m.job, n: счёт(), total: Math.max(всего, счёт()) }); }
+    };
+  }
+  let шаг = JSON.parse(К.умно_шаг());
+  await Promise.all(бр.map(м => м.готов));
+  const полосы = нач['полосы'], окна = нач['окна'], весь = [0, 0, нач.шапка.W, нач.шапка.H];
+  // каналы: соседи (поля у границ полос, малые швы) и каждый с маляром 0 (большие швы, пачка «один»)
+  const порты = бр.map(() => []), пара = (a, b) => { const к = new MessageChannel(); порты[a].push([b, к.port1]); порты[b].push([a, к.port2]); };
+  for (let j = 0; j < K - 1; j++) пара(j, j + 1);
+  for (let w = 2; w < K; w++) пара(0, w);
+  const кадр_шаг = Math.max(1, Math.ceil(Math.max(нач.шапка.W, нач.шапка.H) / 900));
+  await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'init', w, head: JSON.stringify({ ...нач.шапка, 'окно': окна[w] }), band: полосы[w], frameStep: кадр_шаг, ports: порты[w] }, порты[w].map(p => p[1]))));
+  const пустить = (сц, кисти, один) => Promise.all(бр.map((м, w) => (сц[w] && сц[w].length) ? м.спросить({ cmd: 'run', steps: сц[w], brushes: кисти, band: (один && w === 0) ? весь : null }) : null));
+  for (;;) {
+    const кисти = JSON.stringify(шаг['кисти']);
+    if (шаг['сценарии']) await пустить(шаг['сценарии'], кисти, шаг['способ'] === 'один');
+    if (шаг['запрос']) await пустить(шаг['обмен'], null, false);
+    if (шаг['запрос'] === 'просветы') {
+      const отв = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'gaps', zones: шаг['зоны'][w], args: шаг['просветы'] })));
+      отв.forEach((d, w) => К.умно_ответ(w, d.json));
+    } else if (шаг['запрос'] === 'стадия') {
+      const виды = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'view', rect: полосы[w], surface: 'полуматовое' })));
+      виды.forEach((d, w) => py.globals.get('_умно_вид')(w, new Uint8Array(d.lit), new Uint8Array(d.flat)));
+      const [png, плоско] = py.globals.get('_умно_снимок')();
+      const a = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength), b = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
+      шлю({ type: 'stagepng', job: m.job, name: шаг['стадия'], index: шаг['номер'], png: a, flat: b }, [a, b]);
+    }
+    if (шаг['конец']) break;
+    шаг = JSON.parse(К.умно_шаг());
+  }
+  let вышло = 0;
+  const св = await Promise.all(бр.map(м => м.спросить({ cmd: 'info' })));
+  св.forEach(d => { вышло += JSON.parse(d.info)['вышло'] || 0; });
+  for (const м of бр) м.на = null;
+  // холсты малярам больше не нужны (маляр 0 держал весь холст) — отпустить память
+  await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'init', w, head: JSON.stringify({ ...нач.шапка, 'окно': [0, 0, 8, 8] }), band: null, ports: [] })));
+  return py.globals.get('_умно_итог')(вышло);
+}
+
 // сколько маляров брать: по ядрам и памяти устройства (m.workers > 0 — сколько просил человек)
 function сколько_маляров(m) {
   if (m.workers > 0) return Math.min(8, m.workers);
@@ -207,7 +279,25 @@ self.onmessage = async (ev) => {
     if (!m.paint) return;
     шлю({ type: 'stage', stage: 'paint', job: m.job });
     const сторона_ = сторона || m.side || 1280;
-    let ответ = null; const K = сколько_маляров(m); запись = null;
+    let ответ = null; const K = сколько_маляров(m); запись = null; работа = m.job;
+    if (m.smart) {                                               // галочка «Умный художник»: новое письмо по карте областей
+      if (m.smart.map) { py.globals.get('_умно_карта')(new Uint8Array(m.smart.map.npz), new Uint8Array(m.smart.map.json)); карта_ид = m.smart.mapId; }
+      else if (карта_ид !== m.smart.mapId) throw new Error('умный художник: нет карты областей');
+      let отв = null;
+      if (K > 1) {
+        try { отв = await писать_умно(m, K); }
+        catch (e) {
+          if (!/маляр/.test(String(e && e.message))) throw e;
+          шлю({ type: 'note', job: m.job, message: String(e && e.message || e) });
+          for (const м of маляры) if (м) м.в.terminate(); маляры.length = 0; py.globals.get('К').умно_бросить();
+        }
+      }
+      const [итог, png, плоско] = отв || py.globals.get('_умно_писать')(m.smart.budget, m.seed, m.every || 10);
+      const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
+      const b2 = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
+      шлю({ type: 'done', job: m.job, info: JSON.parse(итог), png: b, flat: b2 }, [b, b2]);
+      return;
+    }
     if (K > 1 && py.globals.get('К').режим_письма(сторона_, m.d || 0) === 'масло') {
       try { ответ = await писать_маслом(m, K, сторона_); }
       catch (e) {
