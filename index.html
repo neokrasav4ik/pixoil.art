@@ -8,7 +8,7 @@
 <meta property="og:title" content="pixoil.art — any picture, painted in oil">
 <meta property="og:description" content="Turn any picture into an oil painting made of real brush strokes, right in your browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
 <header class="top">
@@ -34,30 +34,31 @@
     </div>
     <div class="status" id="status" aria-live="polite"></div>
     <div class="status mapread" id="mapread"></div>
+    <div class="ribbon" id="spStages" hidden></div>
   </section>
 
   <aside class="panel">
-    <div class="thumbs">
+    <div class="thumbs sp-hide">
       <figure><img id="src" alt=""><figcaption data-t="original">original</figcaption></figure>
       <figure><img id="scheme" alt=""><figcaption data-t="grid">pixel grid</figcaption></figure>
     </div>
 
-    <label class="ctl">
+    <label class="sp-hide ctl">
       <span class="name"><span data-t="style">Stroke</span> <span class="tip" tabindex="0" data-t-tip="tipStyle">?</span></span>
       <span class="row"><span data-t="pixel">By cells</span><output id="tOut">0.75</output><span data-t="oil">By form</span></span>
       <input type="range" id="t" min="0" max="1" step="0.05" value="0.75">
     </label>
 
-    <label class="ctl">
+    <label class="sp-hide ctl">
       <span class="name"><span data-t="impasto">Paint</span> <span class="tip" tabindex="0" data-t-tip="tipImpasto">?</span></span>
       <span class="row"><span data-t="ragged">Ragged</span><output id="pOut">0.50</output><span data-t="thick">Impasto</span></span>
       <input type="range" id="p" min="0" max="1" step="0.05" value="0.5">
     </label>
-    <label class="ctl check">
+    <label class="sp-hide ctl check">
       <input type="checkbox" id="big" checked> <span data-t="big">Bigger strokes</span> <span class="tip" tabindex="0" data-t-tip="tipBig">?</span>
     </label>
 
-    <label class="ctl">
+    <label class="sp-hide ctl">
       <span class="name"><span data-t="detail">Detail</span> <span class="tip" tabindex="0" data-t-tip="tipDetail">?</span></span>
       <span class="row"><span data-t="detailOff">As is</span><output id="dOut">0.00</output><span data-t="detailFull">Every blade</span></span>
       <input type="range" id="d" min="0" max="1" step="0.05" value="0">
@@ -69,7 +70,7 @@
       <input type="range" id="n" min="16" max="400" step="8" value="40">
     </label>
 
-    <label class="ctl">
+    <label class="sp-hide ctl">
       <span class="name"><span data-t="smart">Smart cells</span> <span class="tip" tabindex="0" data-t-tip="tipSmart">?</span></span>
       <span class="row"><span data-t="even">Even grid</span><output id="gOut">0.30</output><span data-t="bold">Bold</span></span>
       <input type="range" id="g" min="0" max="1" step="0.05" value="0.3">
@@ -78,9 +79,15 @@
     <div class="ctl sp" id="spBox">
       <label class="check"><input type="checkbox" id="sp"> <span data-t="sp">Smart painter (experiment)</span> <span class="tip" tabindex="0" data-t-tip="tipSp">?</span></label>
       <p class="small spnote" id="spNote" hidden></p>
-      <p class="small" id="spPaint" hidden><label><span data-t="spBudget">Strokes:</span> <input id="spBudget" type="number" min="10" step="1" value="300" list="spBudgets" inputmode="numeric"><datalist id="spBudgets"><option value="60"><option value="100"><option value="300"><option value="1000"><option value="3000"><option value="10000"></datalist></label> <span class="tip" tabindex="0" data-t-tip="tipSpBudget">?</span></p>
-      <p class="small" id="spPaint2" hidden><label><span data-t="spManner">Manner:</span> <select id="spManner"><option value="собранный" data-t="spM_tight" selected>tight</option><option value="свободный" data-t="spM_loose">loose</option></select></label> <span class="tip" tabindex="0" data-t-tip="tipSpManner">?</span>
-        &nbsp; <label><span data-t="spStop">Paint up to:</span> <select id="spStop"><option value="" data-t="spS_all" selected>the end</option><option value="подмалёвок" data-t="spS_under">underpainting</option><option value="массы" data-t="spS_masses">masses</option></select></label> <span class="tip" tabindex="0" data-t-tip="tipSpStop">?</span></p>
+      <div id="spPaint" class="spsimple" hidden>
+        <p class="sph"><span data-t="spStyle">Style</span> <span class="tip" tabindex="0" data-t-tip="tipSpStyle">?</span></p>
+        <div class="cards" id="spCards" role="radiogroup"></div>
+        <select id="spManner" hidden></select>
+        <p class="sph"><span data-t="spDetail">How far to paint</span> <span class="tip" tabindex="0" data-t-tip="tipSpBudget">?</span></p>
+        <div class="chips" id="spChips"></div>
+        <p class="small"><label><span data-t="spBudget">Strokes:</span> <input id="spBudget" type="number" min="10" step="1" value="300" list="spBudgets" inputmode="numeric"><datalist id="spBudgets"><option value="60"><option value="100"><option value="300"><option value="1000"><option value="3000"><option value="10000"></datalist></label></p>
+      </div>
+      <p class="small" id="spPaint2" hidden></p>
       <p class="small" id="spStages" hidden></p>
       <div id="spMap" hidden>
         <div class="layers" id="spLayers"></div>
@@ -119,8 +126,20 @@
     <p class="small about" data-t-html="about"><a href="https://github.com/neokrasav4ik/aibrush">https://github.com/neokrasav4ik/aibrush</a><br><a href="https://github.com/neokrasav4ik/pixoil.art">https://github.com/neokrasav4ik/pixoil.art</a></p>
     <p class="small" id="ver"></p>
   </aside>
+
+  <aside class="expert" id="spExpert" hidden>
+    <button type="button" class="exptab" id="spExpTab" aria-expanded="false"><span data-t="spExpert">Expert</span></button>
+    <div class="expbody" id="spExpBody" hidden>
+      <p class="exph"><b data-t="spExpertH">Recipe by stages</b> <span class="tip" tabindex="0" data-t-tip="tipSpExpert">?</span> <button type="button" class="link expclose" id="spExpClose" data-t="spExpClose">hide</button></p>
+      <p class="small" id="spRecipeName"></p>
+      <div id="spKnobs"></div>
+      <p class="small"><label><span data-t="spStop">Paint up to:</span> <select id="spStop"><option value="" data-t="spS_all" selected>the end</option></select></label> <span class="tip" tabindex="0" data-t-tip="tipSpStop">?</span></p>
+      <p class="small expbtns"><button type="button" class="link" id="spReset" data-t="spResetK">Back to the style</button> · <button type="button" class="link" id="spSaveR" data-t="spSaveR">Save recipe</button> · <label class="link"><span data-t="spLoadR">Load recipe</span><input type="file" id="spLoadR" accept=".json,application/json" hidden></label></p>
+      <p class="small" id="spExpNote"></p>
+    </div>
+  </aside>
 </main>
 
-<script type="module" src="app.js?v=40"></script>
+<script type="module" src="app.js?v=41"></script>
 </body>
 </html>
