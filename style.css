@@ -166,3 +166,5 @@ body.sp-paint #xpRow { display: none; }
 .expstage select { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 1px 4px; font: inherit; font-size: 13px; }
 .ctl.moved output { color: var(--acc2); }
 @media (max-width: 1100px) { .exptab { writing-mode: horizontal-tb; text-align: left; } }
+/* скрытый список стилей: им пользуются проверки (selectOption), человек выбирает карточкой */
+.sr-only { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
