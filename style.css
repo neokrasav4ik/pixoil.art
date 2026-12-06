@@ -156,6 +156,7 @@ body.sp-paint #xpRow { display: none; }
 .exptab { writing-mode: vertical-rl; background: none; border: 0; color: var(--acc2); padding: 14px 10px; cursor: pointer; font-size: 15px; width: 100%; }
 .exp-open .exptab { display: none; }
 .expbody { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.expbody[hidden] { display: none; }
 .exph { margin: 0; display: flex; align-items: center; gap: 6px; }
 .exph .expclose { margin-left: auto; font-size: 13px; }
 .expstage { border-top: 1px solid var(--line); padding-top: 8px; }
