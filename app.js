@@ -763,7 +763,7 @@ function spKnobs() {
   const box = $('spKnobs'); box.innerHTML = ''; if (!sp.recipe || !sp.table) return;
   const T = sp.table['ручки'];
   for (const where of ['грунт', ...spStages0()]) {
-    const ks = Object.keys(T).filter(k => (T[k]['стадии'] || []).includes(where) && T[k]['сайт']); if (!ks.length) continue;
+    const ks = Object.keys(T).filter(k => (T[k]['стадии'] || []).includes(where) && (T[k]['сайт'] === true || (Array.isArray(T[k]['сайт']) && T[k]['сайт'].includes(where)))); if (!ks.length) continue;      // ручка на сайте — только прошедшая лист пяти положений
     const d = document.createElement('details'); d.className = 'expstage'; d.open = where !== 'грунт';
     const sm = document.createElement('summary'); sm.textContent = spName(where); d.appendChild(sm);
     for (const k of ks) {
