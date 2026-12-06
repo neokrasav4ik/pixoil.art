@@ -78,7 +78,10 @@
     <div class="ctl sp" id="spBox">
       <label class="check"><input type="checkbox" id="sp"> <span data-t="sp">Smart painter (experiment)</span> <span class="tip" tabindex="0" data-t-tip="tipSp">?</span></label>
       <p class="small spnote" id="spNote" hidden></p>
-      <p class="small" id="spPaint" hidden><label><span data-t="spBudget">Strokes:</span> <select id="spBudget"><option>30</option><option>100</option><option selected>300</option><option>1000</option><option>3000</option></select></label> <span class="tip" tabindex="0" data-t-tip="tipSpBudget">?</span></p>
+      <p class="small" id="spPaint" hidden><label><span data-t="spBudget">Strokes:</span> <input id="spBudget" type="number" min="10" step="1" value="300" list="spBudgets" inputmode="numeric"><datalist id="spBudgets"><option value="60"><option value="100"><option value="300"><option value="1000"><option value="3000"><option value="10000"></datalist></label> <span class="tip" tabindex="0" data-t-tip="tipSpBudget">?</span></p>
+      <p class="small" id="spPaint2" hidden><label><span data-t="spManner">Manner:</span> <select id="spManner"><option value="собранный" data-t="spM_tight" selected>tight</option><option value="свободный" data-t="spM_loose">loose</option></select></label> <span class="tip" tabindex="0" data-t-tip="tipSpManner">?</span>
+        &nbsp; <label><span data-t="spStop">Paint up to:</span> <select id="spStop"><option value="" data-t="spS_all" selected>the end</option><option value="подмалёвок" data-t="spS_under">underpainting</option><option value="массы" data-t="spS_masses">masses</option></select></label> <span class="tip" tabindex="0" data-t-tip="tipSpStop">?</span></p>
+      <p class="small" id="spStages" hidden></p>
       <div id="spMap" hidden>
         <div class="layers" id="spLayers"></div>
         <p class="small" id="spLegend"></p>

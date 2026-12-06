@@ -123,4 +123,5 @@ code { font-size: 12px; }
 /* «Умный художник», шаг 3а: ползунки, которых новое письмо пока не слушает, при галочке неактивны; экспорт крупнее скрыт */
 body.sp-paint .ctl.sp-off { opacity: .4; }
 body.sp-paint #xpRow { display: none; }
-.sp select { background: var(--bg, #1b1b1b); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 1px 4px; font: inherit; }
+.sp input[type=number] { width: 6.5em; }
+.sp select, .sp input[type=number] { background: var(--bg, #1b1b1b); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 1px 4px; font: inherit; }

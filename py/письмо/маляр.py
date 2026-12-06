@@ -102,6 +102,8 @@ class Маляр:
                 if c.get('кц'): я.цепи.pop(ц, None)
                 else: я.цепи[ц] = к._остаток
             r = рамки.pop(c['i'], None)
+            if r is None and len(рамки) == 1: r = рамки.popitem()[1]      # холст с журналом метит рамку номером строки журнала, а не номером команды (стенд с глазами движка)
+            рамки.clear()
             if r and r[-1] is not None and 'р' in c and k == 1.0:
                 a, o = r[-1], c['р']
                 if a[0] < o[0] or a[1] < o[1] or a[2] > o[2] or a[3] > o[3]: я.вышло.append((c['i'], list(o), list(a)))
