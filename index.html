@@ -8,7 +8,7 @@
 <meta property="og:title" content="pixoil.art — any picture, painted in oil">
 <meta property="og:description" content="Turn any picture into an oil painting made of real brush strokes, right in your browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=41">
+<link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
 <header class="top">
@@ -24,7 +24,8 @@
   <section class="stage" id="stage">
     <div class="drop" id="drop">
       <canvas id="view" width="1" height="1"></canvas>
-      <img id="final" alt="" hidden>
+      <div class="fw" id="fw"><img id="finalFlat" alt="" aria-hidden="true"><img id="final" alt="" hidden></div>
+      <label class="lightsw" id="lightSw"><span data-t="light" data-t-title="lightTitle">☀ Light</span><input type="range" id="light" min="0" max="1" step="0.05" value="1"><output id="lightOut">100 %</output></label>
       <div class="mapwrap" id="mapwrap"><img id="mapimg" alt=""><canvas id="mapmarks" width="1" height="1"></canvas></div>
       <div class="empty" id="empty">
         <p class="big" data-t="dropTitle">Drop a picture here</p>
@@ -51,8 +52,8 @@
 
     <label class="sp-hide ctl">
       <span class="name"><span data-t="impasto">Paint</span> <span class="tip" tabindex="0" data-t-tip="tipImpasto">?</span></span>
-      <span class="row"><span data-t="ragged">Ragged</span><output id="pOut">0.50</output><span data-t="thick">Impasto</span></span>
-      <input type="range" id="p" min="0" max="1" step="0.05" value="0.5">
+      <span class="row"><span data-t="ragged">Ragged</span><output id="pOut">0.60</output><span data-t="thick">Impasto</span></span>
+      <input type="range" id="p" min="0" max="1" step="0.05" value="0.6">
     </label>
     <label class="sp-hide ctl check">
       <input type="checkbox" id="big" checked> <span data-t="big">Bigger strokes</span> <span class="tip" tabindex="0" data-t-tip="tipBig">?</span>
@@ -103,7 +104,7 @@
       <button id="dice" type="button" data-t="dice" data-t-title="diceTitle">🎲 Another seed</button>
       <button id="save" type="button" disabled data-t="save" data-t-title="saveTitle">Download PNG</button>
     </div>
-    <div class="dl small"><button class="link" id="saveFlat" type="button" disabled data-t="saveFlat">PNG without relief light</button></div>
+    <div class="dl small" hidden><button class="link" id="saveFlat" type="button" disabled data-t="saveFlat">PNG without relief light</button></div>
     <div class="dl small" id="xpRow"><span data-t="export">Paint the same strokes larger:</span> <button class="link xp" data-k="2" type="button" disabled>×2</button> · <button class="link xp" data-k="3" type="button" disabled>×3</button></div>
 
     <details class="more">
@@ -140,6 +141,6 @@
   </aside>
 </main>
 
-<script type="module" src="app.js?v=41"></script>
+<script type="module" src="app.js?v=42"></script>
 </body>
 </html>

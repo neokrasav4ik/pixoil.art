@@ -40,6 +40,7 @@ def _экспорт(k):
 def _писать(t, сид, сторона, каждые, краска, деталь, крупно):
     инфо, png, плоско = К.писать(t, сид, _кадр, каждые=каждые, сторона=сторона, деталь=деталь, краска=краска, крупно=bool(крупно))
     return to_js([to_js(инфо, dict_converter=__import__('js').Object.fromEntries), to_js(png), to_js(плоско)])
+def _смесь(a, b, k): return to_js(К.смесь_света(a.to_bytes(), b.to_bytes(), k))
 def _масло_ответ(w, r, данные): К.масло_ответ(w, r.to_py() if hasattr(r, 'to_py') else None, данные if isinstance(данные, str) else данные.to_bytes())
 def _масло_карта(): return to_js(К.масло_карта())
 def _масло_вид(w, a, b): К.масло_вид(w, a.to_bytes(), b.to_bytes())
@@ -120,7 +121,7 @@ async function крупно_маслом(m) {
 
 async function писать_маслом(m, K, сторона_) {
   const К = py.globals.get('К');
-  const нач = JSON.parse(К.масло_начать(m.t, m.seed, сторона_, K, 0.5, m.d || 0, m.p == null ? 0.5 : m.p, m.big !== false));
+  const нач = JSON.parse(К.масло_начать(m.t, m.seed, сторона_, K, 0.5, m.d || 0, m.p == null ? 0.6 : m.p, m.big !== false));
   if (нач.K < 2) return null;                                  // холст в одну зону — пишет один маляр здесь
   K = нач.K;
   const бр = []; for (let w = 0; w < K; w++) бр.push(маляр(w));       // воркеры грузятся, пока здесь считается план
@@ -263,6 +264,15 @@ self.onmessage = async (ev) => {
     }
     return;
   }
+  if (m.cmd === 'blend') {                                       // «Скачать PNG» при свете между 0 и 100 %: та же смесь, что на экране
+    try {
+      await готов;
+      const u = py.globals.get('_смесь')(new Uint8Array(m.lit), new Uint8Array(m.flat), m.k);
+      const b = u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength);
+      шлю({ type: 'blend', job: m.job, k: m.k, png: b }, [b]);
+    } catch (e) { шлю({ type: 'error', where: 'blend', job: m.job, message: String(e && e.message || e) }); }
+    return;
+  }
   if (m.cmd !== 'run') return;
   try {
     await готов;
@@ -308,7 +318,7 @@ self.onmessage = async (ev) => {
         for (const м of маляры) if (м) м.в.terminate(); маляры.length = 0;
       }
     }
-    const [итог, png, плоско] = ответ || py.globals.get('_писать')(m.t, m.seed, сторона_, m.every || 10, m.p == null ? 0.5 : m.p, m.d || 0, m.big !== false);
+    const [итог, png, плоско] = ответ || py.globals.get('_писать')(m.t, m.seed, сторона_, m.every || 10, m.p == null ? 0.6 : m.p, m.d || 0, m.big !== false);
     const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
     const b2 = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
     шлю({ type: 'done', job: m.job, info: итог, png: b, flat: b2 }, [b, b2]);
