@@ -54,9 +54,10 @@ def _масло_итог(вышло):
 import json as _json
 def _умно_карта(npz, js): return _json.dumps(К.умно_карта(npz.to_bytes(), js.to_bytes()), ensure_ascii=False)
 def _стадия(имя, номер, png, плоско): _стадия_js(имя, номер, to_js(png), to_js(плоско))
-def _умно_писать(бюджет, сид, каждые):
-    инфо, png, плоско = К.умно_писать(бюджет, сид, _кадр, _стадия, каждые=каждые)
+def _умно_писать(бюджет, сид, каждые, паспорт, до):
+    инфо, png, плоско = К.умно_писать(бюджет, сид, _кадр, _стадия, каждые=каждые, паспорт_=паспорт or 'собранный', до_стадии=до or None)
     return to_js([_json.dumps(инфо, ensure_ascii=False), to_js(png), to_js(плоско)])
+def _умно_начать(бюджет, сид, K, паспорт, до): return К.умно_начать(бюджет, сид, K, паспорт or 'собранный', None, до or None)
 def _умно_вид(w, a, b): К.умно_вид(w, a.to_bytes(), b.to_bytes())
 def _умно_снимок():
     png, плоско = К.умно_снимок(); return to_js([to_js(png), to_js(плоско)])
@@ -184,7 +185,7 @@ async function писать_маслом(m, K, сторона_) {
 // Итог бит в бит тот же, что у одного маляра. Экспорт крупнее в новом режиме скрыт до шага 9 (запись = null).
 async function писать_умно(m, K) {
   const К = py.globals.get('К'), ум = m.smart;
-  const нач = JSON.parse(К.умно_начать(ум.budget, m.seed, K));
+  const нач = JSON.parse(py.globals.get('_умно_начать')(ум.budget, m.seed, K, ум.passport || '', ум.stop || ''));
   if (нач.K < 2) { К.умно_бросить(); return null; }           // холст в одну полосу — пишет один маляр здесь
   K = нач.K;
   const бр = []; for (let w = 0; w < K; w++) бр.push(маляр(w));
@@ -302,7 +303,7 @@ self.onmessage = async (ev) => {
           for (const м of маляры) if (м) м.в.terminate(); маляры.length = 0; py.globals.get('К').умно_бросить();
         }
       }
-      const [итог, png, плоско] = отв || py.globals.get('_умно_писать')(m.smart.budget, m.seed, m.every || 10);
+      const [итог, png, плоско] = отв || py.globals.get('_умно_писать')(m.smart.budget, m.seed, m.every || 10, m.smart.passport || '', m.smart.stop || '');
       const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
       const b2 = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
       шлю({ type: 'done', job: m.job, info: JSON.parse(итог), png: b, flat: b2 }, [b, b2]);
