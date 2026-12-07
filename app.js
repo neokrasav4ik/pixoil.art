@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '44';
+const V = '45';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -72,6 +72,7 @@ const TXT = {
     tipSpStop: 'The painter works in stages: the underpainting closes the background with long wide strokes, then the masses of light and shade of the background, then of the main subject (with a smaller brush), then filling in the areas (when there are enough strokes). You can stop after a stage; the strokes are planned the same way, so a picture stopped after a stage equals that stage in the strip of the full picture.',
     spStyle: 'Style', tipSpStyle: 'A style is a filled-in recipe of the painting: which stages there are and how each one is painted. Tight leans to realism, Loose to impressionism, Bold to expression. The example on each card is painted by this painter in 300 strokes.',
     spDetail: 'How far to paint', spExpert: 'Expert ▸', spExpertH: 'Recipe by stages', spExpClose: 'hide',
+    opOn: 'Experiments (search)', tipOp: 'Search modules: ideas tried in parallel with the main plan. Off — the painter is the same as without them, to the last pixel. The module and its sliders apply to the next painting; what it learned is shown under the sliders.',
     tipSpExpert: 'The recipe of the chosen style, stage by stage. Each slider starts where the style puts it; move only what you need. A moved slider is highlighted. Save recipe writes a file with the style and your sliders; Load recipe brings it back and paints the same picture with the same seed.',
     spResetK: 'Back to the style', spSaveR: 'Save recipe', spLoadR: 'Load recipe', spOwn: 'own recipe', sp_badrecipe: 'This file is not a recipe of version 2.',
     sp_recipe: (n, k) => `Recipe: ${n}` + (k ? ` · sliders moved: ${k}` : ''), spDl: 'download', spFinal: 'final',
@@ -140,6 +141,7 @@ const TXT = {
     tipSpStop: 'Художник пишет стадиями: подмалёвок прокрывает фон длинными широкими ходами, потом массы света и тени фона, потом главного (кистью мельче), потом закраска областей (если мазков хватает). Можно остановиться после стадии; мазки делятся так же, поэтому картина, остановленная после стадии, совпадает с этой стадией в ленте полной картины.',
     spStyle: 'Стиль', tipSpStyle: 'Стиль — это заполненный рецепт картины: какие стадии есть и как пишется каждая. «Собранный» ближе к реализму, «свободный» к импрессионизму, «резкий» к экспрессии. Пример на карточке написан этим художником в 300 мазков.',
     spDetail: 'Как далеко писать', spExpert: 'Эксперт ▸', spExpertH: 'Рецепт по стадиям', spExpClose: 'свернуть',
+    opOn: 'Опыты (поиски)', tipOp: 'Модули поисков: идеи, которые пробуются параллельно с основным планом. Выключено — художник тот же, что без них, до пикселя. Модуль и его ползунки действуют на следующее письмо; что модуль узнал, видно под ползунками.',
     tipSpExpert: 'Рецепт выбранного стиля по стадиям. Каждый ползунок стоит там, где его поставил стиль; двигайте только нужные, сдвинутый подсвечен. «Сохранить рецепт» пишет файл со стилем и вашими ползунками; «Загрузить рецепт» возвращает его, и тот же сид даёт ту же картину.',
     spResetK: 'Вернуть стиль', spSaveR: 'Сохранить рецепт', spLoadR: 'Загрузить рецепт', spOwn: 'свой рецепт', sp_badrecipe: 'Этот файл — не рецепт версии 2.',
     sp_recipe: (n, k) => `Рецепт: ${n}` + (k ? ` · сдвинуто ручек: ${k}` : ''), spDl: 'скачать', spFinal: 'итог',
@@ -262,6 +264,7 @@ function onMsg(w, m) {
       if (i['режим'] === 'умный') say('sp_done', [i, secs()]); else
       say('s_done', [i['мазков'], secs(), { W: i.W, H: i.H }]);
       st.painted = st.worker; setExport(i['экспорт'] !== false); spAfterPaint();
+      opAfter(i);
       if (i['режим'] === 'умный') { spStages(); if (i['вышло_за_рамку'] > 0) spNote('sp_frame_out', [i['вышло_за_рамку']], null, ''); }      // замечание приёмки шага 3а: о выходе за рамку страница говорит
       if (st.pending) { st.pending = false; markStale(); run(false); }   // ползунки двигали во время письма — только сетка
       break;
@@ -366,6 +369,7 @@ function run(paint) {
   if (paint) { st.stages = []; window.__pixoilStages = st.stages; st.lastN = 0; document.body.classList.toggle('sp-painted', !!smart); }
   if (smart) {                              // карта областей уходит воркеру письма (один раз на карту и воркер)
     msg.smart = { budget: spBudget(), mapId: sp.mapId, passport: spPassport(), stop: $('spStop').value || null };
+    const opyt = opPayload(); if (opyt) msg.smart.opyt = opyt;      // поиски: только когда «Опыты» включены — иначе сообщение то же, что без них
     if (sp.sentMapTo !== st.worker || sp.sentMapId !== sp.mapId) { msg.smart.map = { npz: sp.map.npz.slice(0), json: sp.map.json.slice(0) }; sp.sentMapTo = st.worker; sp.sentMapId = sp.mapId; }
   }
   st.worker.postMessage(msg);
@@ -720,7 +724,7 @@ function spNewImage() { if (sp.on) { spKill(); sp.state = 'off'; sp.forImage = -
 function spBeforePaint() { for (const s of st.stages) if (s.url) URL.revokeObjectURL(s.url); $('spStages').hidden = true; if (sp.worker) { spKill(); sp.job++; if (sp.state === 'loading') { sp.state = 'off'; sp.forImage = -1; spNote('sp_paused'); } } spShow('off'); $('spMap').hidden = true; }      // слои на время письма убраны
 function spAfterPaint() { if (sp.on && sp.state !== 'ready') spStart(); if (sp.on && sp.state === 'ready') $('spMap').hidden = false; }
 function spReset() { spBox.checked = false; spOff(); spBox.disabled = false; spNote(null); }
-function spLang() { if (sp.recipe) { spCards(); spKnobs(); spStops(); spChips(); } if (!$('spStages').hidden) spStages(); if (sp.note) spNote(...sp.note); if (sp.state === 'ready') spPanel(); if (sp.layer === 'главное') spMarks(); }
+function spLang() { opLang(); if (sp.recipe) { spCards(); spKnobs(); spStops(); spChips(); } if (!$('spStages').hidden) spStages(); if (sp.note) spNote(...sp.note); if (sp.state === 'ready') spPanel(); if (sp.layer === 'главное') spMarks(); }
 
 // ---------- шаг 4: рецепт картины — стиль карточками, ручки по стадиям, сохранить и загрузить ----------
 // Стиль — файл рецепта (py/письмо/паспорта/<стиль>.json): числа стиля и положения его ручек. Таблица ручек
@@ -834,3 +838,72 @@ $('spLoadR').addEventListener('change', async (e) => {
 
 applyLang();
 makeWorker();
+
+// ---------- поиски: опыты под галочкой «Опыты» (py/поиски) — модули нового письма, которые пробуются на сайте ----------
+// Список и ползунки — py/поиски/список.json. Выключено — письмо получает то же сообщение, что без опытов. `var`, а не const:
+// spLang() зовёт opLang() и при первой раскладке языка, раньше этой строки. Служебные опыты (проверки) скрыты; проверки
+// включают их window.__opytyAll = true до галочки.
+var op = { list: null, on: false, name: '', vals: {} };
+async function opLoad() {
+  if (op.list) return;
+  try { op.list = await (await fetch(spUrl('py/поиски/список.json'))).json(); opFill(); } catch (e) { $('opOut').textContent = String(e).slice(0, 200); }
+}
+function opFill() {
+  const sel = $('opPick'); sel.innerHTML = '';
+  for (const n of Object.keys(op.list || {})) { if (op.list[n]['служебный'] && !window.__opytyAll) continue; const o = document.createElement('option'); o.value = n; o.textContent = n.replace(/_/g, ' '); sel.appendChild(o); }
+  if (!op.name || !(op.list || {})[op.name]) op.name = sel.options.length ? sel.options[0].value : '';
+  sel.value = op.name; opDraw();
+}
+function opDraw() {
+  const d = op.list && op.list[op.name], box = $('opKnobs'); box.innerHTML = ''; $('opDesc').textContent = d ? (lang === 'ru' ? d.ru : d.en) : '';
+  if (!d) return;
+  const v = op.vals[op.name] = op.vals[op.name] || {};
+  for (const k of d['ручки'] || []) {
+    if (!(k['ключ'] in v)) v[k['ключ']] = JSON.parse(JSON.stringify(k['умолч']));
+    if (k['вид'] === 'цвета') { box.appendChild(opColours(k, v)); continue; }
+    const c = document.createElement('label'); c.className = 'ctl small';
+    const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = lang === 'ru' ? k.ru : k.en; const out = document.createElement('output'); out.textContent = String(v[k['ключ']]);
+    nm.appendChild(document.createTextNode(' ')); nm.appendChild(out); c.appendChild(nm);
+    const inp = document.createElement('input'); inp.type = 'range'; inp.min = k['от']; inp.max = k['до']; inp.step = k['шаг']; inp.value = v[k['ключ']];
+    inp.addEventListener('input', () => { out.textContent = inp.value; });
+    inp.addEventListener('change', () => { v[k['ключ']] = +inp.value; spChanged(); }); c.appendChild(inp); box.appendChild(c);
+  }
+}
+// ручка-список цветов: образцы цвета, «+» и «−», «с картинки» (главные цвета другой картинки — k-средних прямо здесь, картинка
+// никуда не уходит)
+function opColours(k, v) {
+  const key = k['ключ'], box = document.createElement('div'); box.className = 'ctl small opcolours';
+  const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = lang === 'ru' ? k.ru : k.en; box.appendChild(nm);
+  const row = document.createElement('span'); row.className = 'row'; box.appendChild(row);
+  const draw = () => {
+    row.innerHTML = '';
+    v[key].forEach((hex, i) => { const c = document.createElement('input'); c.type = 'color'; c.value = hex; c.addEventListener('change', () => { v[key][i] = c.value; spChanged(); }); row.appendChild(c); });
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'link'; add.textContent = '+';
+    add.addEventListener('click', () => { if (v[key].length < 9) { v[key].push(v[key].length ? v[key][v[key].length - 1] : '#3d5a80'); draw(); spChanged(); } });
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'link'; del.textContent = '−';
+    del.addEventListener('click', () => { v[key].pop(); draw(); spChanged(); });
+    const pick = document.createElement('label'); pick.className = 'link'; pick.textContent = lang === 'ru' ? 'с картинки' : 'from a picture';
+    const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.hidden = true; pick.appendChild(f);
+    f.addEventListener('change', async () => { if (!f.files[0]) return; v[key] = await opMainColours(f.files[0], Math.max(3, v[key].length || 5)); draw(); spChanged(); });
+    row.appendChild(add); row.appendChild(del); row.appendChild(pick);
+  };
+  draw(); return box;
+}
+async function opMainColours(file, k) {
+  const im = await createImageBitmap(file), s = Math.min(1, 160 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * s)), h = Math.max(1, Math.round(im.height * s));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, px = []; for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
+  const lum = (p) => 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]; px.sort((a, b) => lum(a) - lum(b));
+  let c = Array.from({ length: k }, (_, j) => px[Math.floor((j + 0.5) / k * (px.length - 1))].slice());      // начало — квантили светлоты: без случая
+  for (let it = 0; it < 12; it++) {
+    const sum = c.map(() => [0, 0, 0, 0]);
+    for (const p of px) { let b = 0, bd = 1e18; c.forEach((q, j) => { const e = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (e < bd) { bd = e; b = j; } }); const t = sum[b]; t[0] += p[0]; t[1] += p[1]; t[2] += p[2]; t[3]++; }
+    c = c.map((q, j) => sum[j][3] ? [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]] : q);
+  }
+  return c.map(q => '#' + q.map(x => Math.round(x).toString(16).padStart(2, '0')).join(''));
+}
+function opLang() { if (op && op.list) opDraw(); }
+function opPayload() { return (op.on && op.name && op.list) ? { 'имя': op.name, 'ручки': Object.assign({}, op.vals[op.name] || {}) } : null; }
+function opAfter(i) { $('opOut').textContent = i && i['опыт'] ? JSON.stringify({ 'опыт': i['опыт'], 'узнал': i['опыт_итог'] }) : ''; }
+$('opOn').addEventListener('change', () => { op.on = $('opOn').checked; $('opBody').hidden = !op.on; if (op.on) opLoad(); spChanged(); });
+$('opPick').addEventListener('change', () => { op.name = $('opPick').value; opDraw(); spChanged(); });
