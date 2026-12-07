@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '42';
+const V = '43';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -821,11 +821,13 @@ $('spReset').addEventListener('click', () => { if (!sp.recipe) return; sp.knobs 
 $('spSaveR').addEventListener('click', () => {
   if (!sp.recipe) return;
   const r = JSON.parse(JSON.stringify(sp.recipe)); r['ручки_стиля'] = r['ручки_стиля'] || r['ручки'] || {}; r['ручки'] = JSON.parse(JSON.stringify(sp.knobs)); r['основа'] = r['основа'] || sp.style;
+  r['сид'] = st.seed;      // смена 27 (правка 7 приёмки шага 4): сид в файле — загруженный рецепт и завтра пишет ту же картину
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(r, null, 1)], { type: 'application/json' })); a.download = st.name + '_рецепт_' + (r['основа'] || 'свой') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 });
 $('spLoadR').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { const r = JSON.parse(await f.text()); if (r['версия'] !== 2 || !r['числа']) throw new Error('v');
+    if (Number.isInteger(r['сид']) && r['сид'] > 0) { st.seed = r['сид']; $('seedOut').textContent = st.seed; }      // тот же сид — та же картина
     sp.own = r; spPickStyle('свой'); $('spExpNote').textContent = '';
   } catch (er) { $('spExpNote').textContent = L('sp_badrecipe'); }
 });
