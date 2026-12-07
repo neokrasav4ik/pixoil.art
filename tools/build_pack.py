@@ -18,7 +18,7 @@ with zipfile.ZipFile(ВЫХОД, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as 
             for f in sorted(files):
                 if f.endswith('.pyc'): continue
                 if только and rel == '.' and f not in только: continue
-                if not только and not (f.endswith('.py') or f.endswith('.npz') or (f.endswith('.json') and os.path.basename(root) == 'паспорта') or f == 'ручки.json'): continue      # рецепты стилей умного художника и таблица ручек
+                if not только and not (f.endswith('.py') or f.endswith('.npz') or (f.endswith('.json') and os.path.basename(root) == 'стили') or f == 'ручки.json'): continue      # стили умного художника (общее + отличия) и таблица ручек
                 if только and rel.split(os.sep)[0] == 'кисть' and not f.endswith('.py'): continue
                 z.write(os.path.join(root, f), os.path.normpath(os.path.join(dst, rel, f)))
                 n += 1
