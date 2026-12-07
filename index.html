@@ -8,7 +8,7 @@
 <meta property="og:title" content="pixoil.art — any picture, painted in oil">
 <meta property="og:description" content="Turn any picture into an oil painting made of real brush strokes, right in your browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
 <header class="top">
@@ -136,10 +136,19 @@
       <p class="small"><label><span data-t="spStop">Paint up to:</span> <select id="spStop"><option value="" data-t="spS_all" selected>the end</option></select></label> <span class="tip" tabindex="0" data-t-tip="tipSpStop">?</span></p>
       <p class="small expbtns"><button type="button" class="link" id="spReset" data-t="spResetK">Back to the style</button> · <button type="button" class="link" id="spSaveR" data-t="spSaveR">Save recipe</button> · <label class="link"><span data-t="spLoadR">Load recipe</span><input type="file" id="spLoadR" accept=".json,application/json" hidden></label></p>
       <p class="small" id="spExpNote"></p>
+      <div class="opyty" id="opBox">
+        <label class="check small"><input type="checkbox" id="opOn"> <span data-t="opOn">Experiments (search)</span> <span class="tip" tabindex="0" data-t-tip="tipOp">?</span></label>
+        <div id="opBody" hidden>
+          <p class="small"><select id="opPick" aria-label="опыт"></select></p>
+          <p class="small" id="opDesc"></p>
+          <div id="opKnobs"></div>
+          <p class="small opout" id="opOut"></p>
+        </div>
+      </div>
     </div>
   </aside>
 </main>
 
-<script type="module" src="app.js?v=45"></script>
+<script type="module" src="app.js?v=46"></script>
 </body>
 </html>

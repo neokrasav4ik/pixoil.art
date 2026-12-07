@@ -1,7 +1,7 @@
 // pixoil.art — «умный художник» на странице: анализ картинки и слои карты (шаг 2), стиль карточками, рецепт и ручки по
 // стадиям, лента стадий (шаги 3а–4). Старое письмо — app.js; тексты — texts.js; сборка стиля «общее + отличия» — recipe.js.
 // Что нужно от страницы (состояние, статус, показ картины), app.js отдаёт через подключить() — без обратного импорта.
-import { собрать } from './recipe.js?v=45';
+import { собрать } from './recipe.js?v=46';
 const $ = (id) => document.getElementById(id);
 let V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download;
 export function подключить(о) { ({ V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download } = о); }
@@ -175,7 +175,7 @@ function spNewImage() { if (sp.on) { spKill(); sp.state = 'off'; sp.forImage = -
 function spBeforePaint() { for (const s of st.stages) if (s.url) URL.revokeObjectURL(s.url); $('spStages').hidden = true; if (sp.worker) { spKill(); sp.job++; if (sp.state === 'loading') { sp.state = 'off'; sp.forImage = -1; spNote('sp_paused'); } } spShow('off'); $('spMap').hidden = true; }      // слои на время письма убраны
 function spAfterPaint() { if (sp.on && sp.state !== 'ready') spStart(); if (sp.on && sp.state === 'ready') $('spMap').hidden = false; }
 function spReset() { spBox.checked = false; spOff(); spBox.disabled = false; spNote(null); }
-function spLang() { if (sp.recipe) { spCards(); spKnobs(); spStops(); spChips(); } if (!$('spStages').hidden) spStages(); if (sp.note) spNote(...sp.note); if (sp.state === 'ready') spPanel(); if (sp.layer === 'главное') spMarks(); }
+function spLang() { opLang(); if (sp.recipe) { spCards(); spKnobs(); spStops(); spChips(); } if (!$('spStages').hidden) spStages(); if (sp.note) spNote(...sp.note); if (sp.state === 'ready') spPanel(); if (sp.layer === 'главное') spMarks(); }
 
 // ---------- шаг 4: рецепт картины — стиль карточками, ручки по стадиям, сохранить и загрузить ----------
 // Стиль — файл py/письмо/стили/<стиль>.json: отличия от общей части (стили/общее.json), название и описание RU/EN, положения
@@ -286,4 +286,73 @@ $('spLoadR').addEventListener('change', async (e) => {
   } catch (er) { $('spExpNote').textContent = L('sp_badrecipe'); }
 });
 
-export { spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset };
+// ---------- поиски: опыты под галочкой «Опыты» (py/поиски) — модули нового письма, которые пробуются на сайте ----------
+// Список и ползунки — py/поиски/список.json. Выключено — письмо получает то же сообщение, что без опытов. Служебные опыты
+// (проверки) скрыты; проверки включают их window.__opytyAll = true до галочки. (Перенесено из app.js main acafec9 в шаге
+// «Устройство»: smart.js вычисляется раньше app.js, поэтому op готов к первому spLang().)
+const op = { list: null, on: false, name: '', vals: {} };
+async function opLoad() {
+  if (op.list) return;
+  try { op.list = await (await fetch(spUrl('py/поиски/список.json'))).json(); opFill(); } catch (e) { $('opOut').textContent = String(e).slice(0, 200); }
+}
+function opFill() {
+  const sel = $('opPick'); sel.innerHTML = '';
+  for (const n of Object.keys(op.list || {})) { if (op.list[n]['служебный'] && !window.__opytyAll) continue; const o = document.createElement('option'); o.value = n; o.textContent = n.replace(/_/g, ' '); sel.appendChild(o); }
+  if (!op.name || !(op.list || {})[op.name]) op.name = sel.options.length ? sel.options[0].value : '';
+  sel.value = op.name; opDraw();
+}
+function opDraw() {
+  const d = op.list && op.list[op.name], box = $('opKnobs'); box.innerHTML = ''; $('opDesc').textContent = d ? (язык() === 'ru' ? d.ru : d.en) : '';
+  if (!d) return;
+  const v = op.vals[op.name] = op.vals[op.name] || {};
+  for (const k of d['ручки'] || []) {
+    if (!(k['ключ'] in v)) v[k['ключ']] = JSON.parse(JSON.stringify(k['умолч']));
+    if (k['вид'] === 'цвета') { box.appendChild(opColours(k, v)); continue; }
+    const c = document.createElement('label'); c.className = 'ctl small';
+    const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = язык() === 'ru' ? k.ru : k.en; const out = document.createElement('output'); out.textContent = String(v[k['ключ']]);
+    nm.appendChild(document.createTextNode(' ')); nm.appendChild(out); c.appendChild(nm);
+    const inp = document.createElement('input'); inp.type = 'range'; inp.min = k['от']; inp.max = k['до']; inp.step = k['шаг']; inp.value = v[k['ключ']];
+    inp.addEventListener('input', () => { out.textContent = inp.value; });
+    inp.addEventListener('change', () => { v[k['ключ']] = +inp.value; spChanged(); }); c.appendChild(inp); box.appendChild(c);
+  }
+}
+// ручка-список цветов: образцы цвета, «+» и «−», «с картинки» (главные цвета другой картинки — k-средних прямо здесь, картинка
+// никуда не уходит)
+function opColours(k, v) {
+  const key = k['ключ'], box = document.createElement('div'); box.className = 'ctl small opcolours';
+  const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = язык() === 'ru' ? k.ru : k.en; box.appendChild(nm);
+  const row = document.createElement('span'); row.className = 'row'; box.appendChild(row);
+  const draw = () => {
+    row.innerHTML = '';
+    v[key].forEach((hex, i) => { const c = document.createElement('input'); c.type = 'color'; c.value = hex; c.addEventListener('change', () => { v[key][i] = c.value; spChanged(); }); row.appendChild(c); });
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'link'; add.textContent = '+';
+    add.addEventListener('click', () => { if (v[key].length < 9) { v[key].push(v[key].length ? v[key][v[key].length - 1] : '#3d5a80'); draw(); spChanged(); } });
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'link'; del.textContent = '−';
+    del.addEventListener('click', () => { v[key].pop(); draw(); spChanged(); });
+    const pick = document.createElement('label'); pick.className = 'link'; pick.textContent = язык() === 'ru' ? 'с картинки' : 'from a picture';
+    const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.hidden = true; pick.appendChild(f);
+    f.addEventListener('change', async () => { if (!f.files[0]) return; v[key] = await opMainColours(f.files[0], Math.max(3, v[key].length || 5)); draw(); spChanged(); });
+    row.appendChild(add); row.appendChild(del); row.appendChild(pick);
+  };
+  draw(); return box;
+}
+async function opMainColours(file, k) {
+  const im = await createImageBitmap(file), s = Math.min(1, 160 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * s)), h = Math.max(1, Math.round(im.height * s));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, px = []; for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
+  const lum = (p) => 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]; px.sort((a, b) => lum(a) - lum(b));
+  let c = Array.from({ length: k }, (_, j) => px[Math.floor((j + 0.5) / k * (px.length - 1))].slice());      // начало — квантили светлоты: без случая
+  for (let it = 0; it < 12; it++) {
+    const sum = c.map(() => [0, 0, 0, 0]);
+    for (const p of px) { let b = 0, bd = 1e18; c.forEach((q, j) => { const e = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (e < bd) { bd = e; b = j; } }); const t = sum[b]; t[0] += p[0]; t[1] += p[1]; t[2] += p[2]; t[3]++; }
+    c = c.map((q, j) => sum[j][3] ? [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]] : q);
+  }
+  return c.map(q => '#' + q.map(x => Math.round(x).toString(16).padStart(2, '0')).join(''));
+}
+function opLang() { if (op && op.list) opDraw(); }
+function opPayload() { return (op.on && op.name && op.list) ? { 'имя': op.name, 'ручки': Object.assign({}, op.vals[op.name] || {}) } : null; }
+function opAfter(i) { $('opOut').textContent = i && i['опыт'] ? JSON.stringify({ 'опыт': i['опыт'], 'узнал': i['опыт_итог'] }) : ''; }
+$('opOn').addEventListener('change', () => { op.on = $('opOn').checked; $('opBody').hidden = !op.on; if (op.on) opLoad(); spChanged(); });
+$('opPick').addEventListener('change', () => { op.name = $('opPick').value; opDraw(); spChanged(); });
+
+export { opPayload, opAfter, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset };

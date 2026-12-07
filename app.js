@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '45';
+const V = '46';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -20,8 +20,8 @@ const st = {
 
 
 // тексты RU/EN — texts.js; «умный художник» — smart.js (получает от страницы то, что ему нужно, через подключить)
-import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=45';
-import { подключить, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset } from './smart.js?v=45';
+import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=46';
+import { подключить, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset } from './smart.js?v=46';
 подключить({ V, st, tIn, L, spName, addLabels, язык: () => lang, SP_CHIPS, say, markStale, hasPainting, showFinal, download });
 
 let lastStatus = null;   // [ключ, аргументы, доля] — чтобы перевести статус при смене языка
@@ -124,6 +124,7 @@ function onMsg(w, m) {
       if (i['режим'] === 'умный') say('sp_done', [i, secs()]); else
       say('s_done', [i['мазков'], secs(), { W: i.W, H: i.H }]);
       st.painted = st.worker; setExport(i['экспорт'] !== false); spAfterPaint();
+      opAfter(i);
       if (i['режим'] === 'умный') { spStages(); if (i['вышло_за_рамку'] > 0) spNote('sp_frame_out', [i['вышло_за_рамку']], null, ''); }      // замечание приёмки шага 3а: о выходе за рамку страница говорит
       if (st.pending) { st.pending = false; markStale(); run(false); }   // ползунки двигали во время письма — только сетка
       break;
@@ -228,6 +229,7 @@ function run(paint) {
   if (paint) { st.stages = []; window.__pixoilStages = st.stages; st.lastN = 0; document.body.classList.toggle('sp-painted', !!smart); }
   if (smart) {                              // карта областей уходит воркеру письма (один раз на карту и воркер)
     msg.smart = { budget: spBudget(), mapId: sp.mapId, passport: spPassport(), stop: $('spStop').value || null };
+    const opyt = opPayload(); if (opyt) msg.smart.opyt = opyt;      // поиски: только когда «Опыты» включены — иначе сообщение то же, что без них
     if (sp.sentMapTo !== st.worker || sp.sentMapId !== sp.mapId) { msg.smart.map = { npz: sp.map.npz.slice(0), json: sp.map.json.slice(0) }; sp.sentMapTo = st.worker; sp.sentMapId = sp.mapId; }
   }
   st.worker.postMessage(msg);
