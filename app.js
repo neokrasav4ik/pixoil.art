@@ -1,9 +1,9 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '46';
+const V = '51';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
-const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k'), pIn = $('p'), dIn = $('d'), bigIn = $('big');
+const tIn = $('t'), nIn = $('n'), sideIn = $('side'), gIn = $('g'), kIn = $('k'), rvIn = $('rv'), paIn = $('pa'), dIn = $('d'), bigIn = $('big');
 // телефон или планшет: у вкладки мало памяти, несколько маляров (у каждого свой Python и холст) её роняют — «авто» берёт меньше
 const MOBILE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'ios' : (/Android/.test(navigator.userAgent) ? 'android' : '');
 const sideVal = () => (+sideIn.value < 640 ? 0 : +sideIn.value);      // 0 — авто: холст подбирается по сетке
@@ -20,8 +20,8 @@ const st = {
 
 
 // тексты RU/EN — texts.js; «умный художник» — smart.js (получает от страницы то, что ему нужно, через подключить)
-import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=46';
-import { подключить, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset } from './smart.js?v=46';
+import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=51';
+import { подключить, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset } from './smart.js?v=51';
 подключить({ V, st, tIn, L, spName, addLabels, язык: () => lang, SP_CHIPS, say, markStale, hasPainting, showFinal, download });
 
 let lastStatus = null;   // [ключ, аргументы, доля] — чтобы перевести статус при смене языка
@@ -32,7 +32,7 @@ function applyLang() {
   document.querySelectorAll('[data-t-tip]').forEach(e => { e.dataset.tip = L(e.dataset.tTip); e.setAttribute('aria-label', L(e.dataset.tTip)); });
   document.querySelectorAll('[data-t-title]').forEach(e => { e.title = L(e.dataset.tTitle); });
   document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
-  showN(); showSide(st.sideReal); showK(st.kReal); showW(); showP(); setPainting(st.busy);
+  showN(); showSide(st.sideReal); showK(st.kReal); showW(); showKr(); setPainting(st.busy);
   if (lastStatus) say(...lastStatus);
   spLang();
 }
@@ -87,7 +87,7 @@ function onMsg(w, m) {
       const i = m.info;
       st.N = i.N; st.Nsug = i['N_совет']; nIn.value = i.N; showN();
       const кл = i['кл'] || Math.max(8, Math.round((sideVal() || 1280) / Math.max(i.W, i.H)));
-      st.mode = i['режим']; spSync(); st.sideReal = i['сторона']; st.kReal = i['красок']; showSide(st.sideReal); showK(st.kReal);
+      st.mode = i['режим']; spSync(); showKr(); st.sideReal = i['сторона']; st.kReal = i['красок']; showSide(st.sideReal); showK(st.kReal);
       view.width = i.W * кл; view.height = i.H * кл;      // холст письма; кадры и схема рисуются в него с масштабом
       st.schemePng = m.png;
       setImg($('scheme'), m.png);
@@ -223,7 +223,7 @@ function run(paint) {
   if (paint) { st.paintedImage = st.imageId; $('save').disabled = $('saveFlat').disabled = true; $('seedOut').textContent = st.seed; }
   if (paint || !hasPainting()) { hideFinal(); setExport(false); }   // одна сетка — готовую картину не трогаем
   if (paint) { markStale(false); spBeforePaint(); }
-  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, p: +pIn.value, big: bigIn.checked, d: +dIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
+  const msg = { cmd: 'run', paint: !!paint, job: st.job, imageId: st.imageId, N: st.N, G: +gIn.value, t: +tIn.value, p: +rvIn.value, pa: +paIn.value, big: bigIn.checked, d: +dIn.value, seed: st.seed, side: sideVal(), paints: +kIn.value, every: 10,
     cores: navigator.hardwareConcurrency || 2, mem: navigator.deviceMemory || 0, mobile: MOBILE, workers: +$('w').value };
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
   if (paint) { st.stages = []; window.__pixoilStages = st.stages; st.lastN = 0; document.body.classList.toggle('sp-painted', !!smart); }
@@ -319,13 +319,39 @@ tIn.addEventListener('change', () => {          // «Мазок» сетку н�
   if (st.busy) st.pending = true;
   else if (hasPainting()) { markStale(); say('s_stale'); }
 });
-const showP = () => { $('pOut').textContent = (+pIn.value).toFixed(2) + (Math.abs(+pIn.value - 0.6) < 0.03 ? ' · ' + L('smooth') : ''); };      // «гладко» — 0,6 (конвейер.К_ГЛАДКО)
-pIn.addEventListener('input', showP);
+// «Краска» — два ползунка (смена 64, конвейер.краска_по_двум): «Рвано — Плотно» rv 0 рвано … 1 плотно (умолчание) — кроет ли
+// краска сплошь; «Гладко — Пастозно» pa 0 тонко · 0,25 гладко (умолчание) · 1 пастозно — толщина слоя. Прежняя «Краска»:
+// 0 = (0, 0), 0,2 = (0, 0,25), 0,6 = (1, 0,25), 1 = (1, 1), бит в бит. На странице — слова, не числа.
+const KR = {
+  rv: { el: () => rvIn, words: [[0.125, 'rv0'], [0.375, 'rv1'], [0.625, 'rv2'], [0.875, 'rv3'], [9, 'rv4']], prev: [0, 0.25, 0.5, 0.75, 1] },
+  pa: { el: () => paIn, words: [[0.06, 'pa0'], [0.2, 'pa1'], [0.3, 'pa2'], [0.5, 'pa3'], [0.7, 'pa4'], [0.94, 'pa5'], [9, 'pa6']], prev: [0, 0.25, 0.5, 0.75, 1] },
+};
+function krWord(k, v) { for (const [до, w] of KR[k].words) if (v < до) return L(w); }
+// рвань есть только у письма «масло» (мелкая клетка) при «Мазке» от 0,3: иначе «Рвано — Плотно» серый, с пояснением
+const krRvOn = () => (st.mode == null || st.mode === 'масло') && +tIn.value >= 0.3;
+function showKr() {
+  const on = krRvOn(); rvIn.closest('.ctl').classList.toggle('off', !on); $('rvNote').hidden = on;
+  for (const k of ['rv', 'pa']) {
+    const v = +KR[k].el().value; $(k + 'Out').textContent = krWord(k, v);
+    const пр = KR[k].prev; let j = 0; for (let i = 1; i < пр.length; i++) if (Math.abs(пр[i] - v) < Math.abs(пр[j] - v)) j = i;
+    $(k + 'Prev').querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', i === j); b.title = krWord(k, пр[i]); });
+  }
+}
+for (const k of ['rv', 'pa']) {          // предпросмотр пяти положений (Ф29а): один кусок картины, написанный в каждом положении
+  const box = $(k + 'Prev'); KR[k].prev.forEach((v, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1;
+    b.innerHTML = `<img src="img/краска_${k}_${i}.jpg?v=${V}" alt="" loading="lazy">`;
+    b.addEventListener('click', () => { const e = KR[k].el(); e.value = v; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); });
+    box.appendChild(b);
+  });
+  KR[k].el().addEventListener('input', showKr);
+}
+tIn.addEventListener('input', showKr);
 bigIn.addEventListener('change', () => {       // «Крупный мазок» сетку не меняет
   if (st.busy) st.pending = true;
   else if (hasPainting()) { markStale(); say('s_stale'); }
 });
-pIn.addEventListener('change', () => {          // «Краска» сетку тоже не меняет
+for (const e of [rvIn, paIn]) e.addEventListener('change', () => {          // «Краска» сетку тоже не меняет
   if (st.busy) st.pending = true;
   else if (hasPainting()) { markStale(); say('s_stale'); }
 });
@@ -357,7 +383,7 @@ function download(buf, suffix) {
   if (!buf) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([buf], { type: 'image/png' }));
-  a.download = `${st.name}_pixoil_N${st.N}${+gIn.value > 0 ? '_g' + (+gIn.value).toFixed(2) : ''}_t${(+tIn.value).toFixed(2)}_p${(+pIn.value).toFixed(2)}${bigIn.checked ? '' : 's'}${+dIn.value > 0 ? '_d' + (+dIn.value).toFixed(2) : ''}_${st.seed}${suffix}.png`;
+  a.download = `${st.name}_pixoil_N${st.N}${+gIn.value > 0 ? '_g' + (+gIn.value).toFixed(2) : ''}_t${(+tIn.value).toFixed(2)}_rv${(+rvIn.value).toFixed(2)}_pa${(+paIn.value).toFixed(2)}${bigIn.checked ? '' : 's'}${+dIn.value > 0 ? '_d' + (+dIn.value).toFixed(2) : ''}_${st.seed}${suffix}.png`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 // скачать как показано: свет 100 % — картина со светом, 0 — без света, между ними — смесь из воркера
@@ -395,7 +421,7 @@ $('reset').addEventListener('click', () => {
   st.busy = false; st.job++; st.image = null; st.imageId++; st.N = 'авто'; st.Nsug = null; st.seed = newSeed();
   st.lastPng = st.lastFlat = null; st.painted = null; st.pending = false; st.schemePng = null; st.file = null; st.mode = null; markStale(false); spReset();
   tIn.value = 0.75; $('tOut').textContent = '0.75';
-  pIn.value = 0.6; showP(); bigIn.checked = true;
+  rvIn.value = 1; paIn.value = 0.25; showKr(); bigIn.checked = true;
   dIn.value = 0; $('dOut').textContent = '0.00';
   gIn.value = 0.3; $('gOut').textContent = '0.30'; st.smartOn = true;
   sideIn.value = 480; showSide(); kIn.value = 0; showK(); $('w').value = 0; showW(); $('seedOut').textContent = '—';
