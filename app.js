@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '50';
+const V = '51';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -20,8 +20,8 @@ const st = {
 
 
 // тексты RU/EN — texts.js; «умный художник» — smart.js (получает от страницы то, что ему нужно, через подключить)
-import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=50';
-import { подключить, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=50';
+import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=51';
+import { подключить, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=51';
 подключить({ V, st, tIn, L, spName, addLabels, язык: () => lang, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView });
 
 // смена 55: режим «умный художник» на странице (галочка включена, письмо не пиксельное) — без следов старого письма:
@@ -42,6 +42,7 @@ function applyLang() {
   document.querySelectorAll('[data-t-title]').forEach(e => { e.title = L(e.dataset.tTitle); });
   document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
   showN(); showSide(st.sideReal); showK(st.kReal); showW(); showP(); setPainting(st.busy);
+  $('cmpBtn').textContent = L(st.cmp ? 'cmpOff' : 'cmpOn');      // смена 70: кнопка шторки — на языке страницы (приёмка 62, правка 2)
   if (lastStatus) say(...lastStatus);
   spLang();
 }
@@ -75,7 +76,11 @@ function say(key, args, frac, err) {
 }
 
 // ---------- воркер ----------
+// смена 70 (ЗАДАЧИ №62): прежний поток гасится. Письмо нельзя прервать изнутри (Python занят), поэтому «Стоп», «Сначала»,
+// новая картинка или «Писать» во время письма заводят новый поток; раньше старый считал дальше в фоне (≈100 % ядра на
+// каждый брошенный, память вкладки росла до 15 ГБ, следующее письмо шло вдвое дольше). Вложенные маляры гаснут с ним.
 function makeWorker() {
+  if (st.worker) { st.worker.onmessage = st.worker.onerror = null; st.worker.terminate(); }
   const w = new Worker('worker.js?v=' + V, { type: 'module' });
   st.worker = w; st.ready = false; st.sentImageTo = null;
   w.onmessage = (e) => onMsg(w, e.data);
@@ -180,8 +185,8 @@ function setExport(on) { document.querySelectorAll('.xp').forEach(b => { b.disab
 function stop() {
   const smart = smartMode(), shot = smart && st.lastN > 0;
   makeWorker(); st.busy = false; st.job++; setPainting(false);
-  if (shot) stopShot(); else say('s_stopped');
-  if (smart) { st.stopQuiet = true; spAfterPaint(); }      // смена 55: карты и «Указать главное» снова доступны
+  if (shot) stopShot(); else { if (smart && st.image) showPhoto(); say('s_stopped'); }      // смена 70 (№84): до первого мазка в поле — фото, а не прошлая картина
+  if (smart) { st.stopQuiet = true; spAfterPaint(); }      // смена 55: карты анализа снова доступны
 }
 // смена 55 (пожелание Den «скачать на полпути»): после «Стоп» у умного художника недописанная картина остаётся в поле и
 // скачивается — ровно то, что было на холсте в миг остановки. Прервать письмо изнутри поток не может (без общей памяти
@@ -191,7 +196,7 @@ function stopShot() {
   const k = Math.min(1, st.frameK || 1), w = Math.max(1, Math.round(view.width * k)), h = Math.max(1, Math.round(view.height * k)), n = st.lastN;
   const c = document.createElement('canvas'), id = st.imageId; c.width = w; c.height = h; st.stopShown = true;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(view, 0, 0, w, h);
-  say('s_stopped', [n, st.total, w, h, w === view.width]);
+  say('s_stopped', [n, st.total, w, h, w === view.width, st.stages.length]);
   // в поле — сам холст как был (в его размере, чтобы картина не прыгала), скачивается — в размере кадра
   const ok = () => !st.busy && id === st.imageId && st.stopShown;
   view.toBlob(async (v) => { if (v && ok()) { st.stopView = await v.arrayBuffer(); if (ok()) showFinal(st.stopView, st.stopView); } }, 'image/png');

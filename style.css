@@ -62,10 +62,8 @@ body.sp-paint .sp-hide { display: none; }
 /* «Умный художник»: просмотр карт поверх картинки */
 .mapwrap { display: none; position: relative; max-width: 100%; line-height: 0; }
 .mapwrap img { display: block; max-width: 100%; max-height: min(78vh, 1000px); width: auto; height: auto; }
-.mapwrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .has-image.map-on .mapwrap { display: block; }
 .has-image.map-on #view, .has-image.map-on #final { display: none; }
-.map-on.map-pick .mapwrap { cursor: crosshair; }
 .mapread { min-height: 0; margin-top: 4px; }
 .sp .layers { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
 .sp .layers button { background: none; border: 1px solid var(--line); color: var(--mute); border-radius: 5px; padding: 2px 7px; font-size: 13px; cursor: pointer; }
@@ -158,6 +156,7 @@ body.sp-paint #xpRow { display: none; }
 .chips button.on { color: var(--ink); border-color: var(--acc2); background: #ffffff14; }
 /* лента стадий под холстом */
 .ribbon { display: flex; gap: 10px; overflow-x: auto; padding: 10px 2px 4px; }
+.ribbon[hidden] { display: none; }      /* смена 70 (№84): без этого display: flex перебивал hidden — лента прошлой картины висела под новым письмом */
 .ribbon figure { margin: 0; flex: 0 0 auto; width: 132px; }
 .ribbon figure.on img { outline: 2px solid var(--acc2); }
 .ribbon img { width: 132px; height: 96px; object-fit: contain; background: #0003; border-radius: 6px; display: block; cursor: pointer; }
@@ -198,11 +197,7 @@ body.sp-paint #xpRow { display: none; }
 .cmptag { position: absolute; bottom: 8px; z-index: 1; padding: 1px 8px; border-radius: 5px; background: #1b1714c0; color: var(--ink); font-size: 12px; pointer-events: none; }
 .cmptag.l { left: 8px; } .cmptag.r { right: 8px; }
 .has-image.final-on .lightsw { z-index: 3; }
-/* «Указать главное» в простом режиме; карты анализа свёрнуты */
-.spmain { margin-top: 6px; }
-.chipbtn { background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 14px; padding: 3px 10px; font-size: 13px; cursor: pointer; }
-.chipbtn.on { border-color: var(--acc2); background: #ffffff14; }
-#spMainWhat { color: var(--mute); }
+/* карты анализа свёрнуты */
 .spmapd { margin-top: 8px; }
 .spmapd summary { cursor: pointer; color: var(--mute); }
 @media (max-width: 600px) { .cmpbtn { top: auto; bottom: 34px; } }
