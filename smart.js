@@ -13,7 +13,7 @@ const SP_COL = { 'не знаю': '#969696', 'лицо': '#ff9682', 'кожа': 
   'дерево': '#1e8228', 'ствол': '#78461e', 'трава': '#8cd250', 'цветы': '#ff5ac8', 'земля': '#a07846', 'дорога': '#7d7d87', 'скала': '#785f5f', 'постройка': '#e6aa5a', 'стена': '#ebdcb9', 'пол': '#bea082', 'животное': '#ffa000',
   'фон': '#828282', 'фигура': '#ff5a5a', 'предмет': '#ffbe28', 'зелень': '#3ca03c',
   'гладкое': '#96c8ff', 'плавный спад': '#be96ff', 'полосатое': '#ffc850', 'зернистое': '#96d282', 'пёстрое': '#ff78a0' };
-const SP_LAYERS = ['области', 'крупные', 'план', 'массы', 'главное', 'уверенность', 'направления', 'нейтрально'];
+const SP_LAYERS = ['области', 'крупные', 'план', 'массы', 'уверенность', 'направления', 'нейтрально'];
 export const sp = { on: false, worker: null, job: 0, state: 'off', forImage: -1, info: null, layers: {}, ids: null, map: null, mapId: 0, mapN: 0, sentMapTo: null, sentMapId: 0, auto: null, layer: 'off', note: null, t0: 0 };
 const spBox = $('sp');
 
@@ -68,7 +68,6 @@ function spMsg(m) {
   } else if (m.type === 'amap') {
     const first = !sp.info || sp.state !== 'ready';
     sp.info = m.info; Object.assign(sp.layers, m.layers); sp.ids = { a: new Uint16Array(m.ids.buf), w: m.ids.w, h: m.ids.h }; sp.map = m.map; sp.mapId = ++sp.mapN; sp.state = 'ready';
-    if (first && !m.info['указано']) sp.auto = { info: m.info, main: m.layers['главное'], map: m.map };
     window.__pixoilMap = { info: sp.info, map: sp.map, layers: sp.layers };       // для проверок: карта сайта против карты стенда
     $('spMap').hidden = st.busy; spNote(null); spPanel(); spShow(sp.layer);
   } else if (m.type === 'atime') { sp.T = m.T; sp.netBytes = m.net_bytes; window.__pixoilMapTime = { T: m.T, net_bytes: m.net_bytes }; spPanel(); }
@@ -92,7 +91,6 @@ function spLegend() {
   if (key) for (const k of [...new Set(i['области'].map(o => o[key]))]) {
     const c = document.createElement('span'); c.className = 'chip'; c.style.background = SP_COL[k] || '#888'; el.appendChild(c); el.appendChild(document.createTextNode(spName(k)));
   }
-  $('spMain').hidden = sp.layer !== 'главное'; $('spMainHint').textContent = L('sp_mainHint'); $('spAuto').hidden = !i['указано']; $('spAuto').textContent = L('sp_auto');
 }
 // новое письмо пишет, когда галочка включена, карта этой картинки готова и письмо не пиксельное
 function spBudget() { const e = $('spBudget'); const v = Math.max(10, Math.round(+e.value || 300)); if (String(v) !== e.value) e.value = v; return v; }      // любое число мазков от 10; список — только подсказки
@@ -108,7 +106,7 @@ function spControls() {
 function spShow(k) {
   if (k !== 'off' && st.busy) k = 'off';        // замечание приёмки шага 2: во время письма слой не открывается (он закрывал бы холст с ходом письма)
   if (k !== 'off' && !sp.layers[k]) k = 'off';
-  sp.layer = k; document.body.classList.toggle('map-on', k !== 'off'); document.body.classList.toggle('map-pick', k === 'главное');
+  sp.layer = k; document.body.classList.toggle('map-on', k !== 'off');
   document.querySelectorAll('#spLayers button').forEach((b, n) => b.classList.toggle('on', ['off', ...SP_LAYERS][n] === k));
   $('mapread').textContent = '';
   if (k === 'off') { spLegend(); return; }
@@ -116,16 +114,12 @@ function spShow(k) {
   img.onload = spMarks; img.src = URL.createObjectURL(new Blob([sp.layers[k]], { type: 'image/png' }));
   spLegend();
 }
-// центры интереса и пятно света — поверх слоя «главное»
+// пятно света на небе (солнце, закат) — поверх слоя «свет и тень»
 function spMarks() {
   const img = $('mapimg'), c = $('mapmarks'), g = c.getContext('2d'); c.width = img.naturalWidth; c.height = img.naturalHeight; g.clearRect(0, 0, c.width, c.height);
-  if (sp.layer !== 'главное' || !sp.info) return;
-  const W = c.width, H = c.height, r = Math.max(10, W / 40); g.lineWidth = Math.max(2, W / 400); g.font = `bold ${Math.round(r * 0.9)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (sp.layer !== 'массы' || !sp.info) return;
+  const W = c.width, H = c.height; g.lineWidth = Math.max(2, W / 400);
   for (const s of sp.info['свет'] || []) { g.strokeStyle = '#fff8'; g.setLineDash([6, 6]); g.beginPath(); g.arc(s.x * W, s.y * H, s.r50 * W, 0, 7); g.stroke(); g.setLineDash([]); }
-  sp.info['центры'].forEach((ц, n) => {
-    const x = ц.x * W, y = ц.y * H; g.strokeStyle = n ? '#ffe9a0' : '#ffe600'; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
-    g.fillStyle = '#000a'; g.fillRect(x - r * 2.6, y + r * 1.2, r * 5.2, r * 1.2); g.fillStyle = n ? '#ffe9a0' : '#ffe600'; g.fillText((n + 1) + ' · ' + spName(ц['что']), x, y + r * 1.85);
-  });
 }
 function spAt(e) { const b = $('mapimg').getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), Math.min(1, Math.max(0, (e.clientY - b.top) / b.height))]; }
 $('mapwrap').addEventListener('mousemove', (e) => {
@@ -134,19 +128,6 @@ $('mapwrap').addEventListener('mousemove', (e) => {
   const o = sp.info['области'].find(q => q.id === id); if (o) $('mapread').textContent = L('sp_read', o);
 });
 $('mapwrap').addEventListener('mouseleave', () => { $('mapread').textContent = ''; });
-// щелчок по слою «главное» — указать главное вручную (пожелание: и автомат, и указание)
-$('mapwrap').addEventListener('click', (e) => {
-  if (sp.layer !== 'главное' || sp.state !== 'ready' || !sp.auto || st.busy) return;      // во время письма щелчок не принимается (замечание приёмки шага 2)
-  const [x, y] = spAt(e), job = ++sp.job, msg = { cmd: 'main', job, x, y };
-  if (!sp.worker) msg.restore = { npz: sp.auto.map.npz.slice(0), json: sp.auto.map.json.slice(0), png: st.image.slice(0) };     // поток был отпущен перед письмом
-  spNote('sp_main'); spWorker().postMessage(msg);
-});
-$('spAuto').addEventListener('click', () => {
-  if (!sp.auto || st.busy) return;
-  sp.job++; sp.info = sp.auto.info; sp.layers['главное'] = sp.auto.main; sp.map = sp.auto.map; sp.mapId = ++sp.mapN; window.__pixoilMap = { info: sp.info, map: sp.map, layers: sp.layers };
-  if (sp.worker) sp.worker.postMessage({ cmd: 'main', job: -1, x: null, y: null });
-  spNote(null); spPanel(); spShow(sp.layer);
-});
 $('spSave').addEventListener('click', () => {
   if (!sp.map) return;
   for (const [buf, ext, type] of [[sp.map.npz, '.npz', 'application/octet-stream'], [sp.map.json, '.json', 'application/json']]) {
@@ -175,7 +156,7 @@ function spNewImage() { if (sp.on) { spKill(); sp.state = 'off'; sp.forImage = -
 function spBeforePaint() { for (const s of st.stages) if (s.url) URL.revokeObjectURL(s.url); $('spStages').hidden = true; if (sp.worker) { spKill(); sp.job++; if (sp.state === 'loading') { sp.state = 'off'; sp.forImage = -1; spNote('sp_paused'); } } spShow('off'); $('spMap').hidden = true; }      // слои на время письма убраны
 function spAfterPaint() { if (sp.on && sp.state !== 'ready') spStart(); if (sp.on && sp.state === 'ready') $('spMap').hidden = false; }
 function spReset() { spBox.checked = false; spOff(); spBox.disabled = false; spNote(null); }
-function spLang() { opLang(); if (sp.recipe) { spCards(); spKnobs(); spStops(); spChips(); } if (!$('spStages').hidden) spStages(); if (sp.note) spNote(...sp.note); if (sp.state === 'ready') spPanel(); if (sp.layer === 'главное') spMarks(); }
+function spLang() { opLang(); if (sp.recipe) { spCards(); spKnobs(); spStops(); spChips(); } if (!$('spStages').hidden) spStages(); if (sp.note) spNote(...sp.note); if (sp.state === 'ready') spPanel(); if (sp.layer === 'массы') spMarks(); }
 
 // ---------- шаг 4: рецепт картины — стиль карточками, ручки по стадиям, сохранить и загрузить ----------
 // Стиль — файл py/письмо/стили/<стиль>.json: отличия от общей части (стили/общее.json), название и описание RU/EN, положения

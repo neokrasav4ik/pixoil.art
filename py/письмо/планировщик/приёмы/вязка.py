@@ -32,7 +32,7 @@ def положить(я, стадия, вз, n, rng):
     if len(ys) == 0: return 0
     Yг = ndi.gaussian_filter(np.sqrt(np.maximum(я._Yмал, 0)), float(вз['сглаживание'])); gy, gx = np.gradient(Yг)
     W = float(np.clip(вз['ширина'] * я.х.Wм, я.х.к['мин_px'], я.ширина_макс(стадия))); мин2 = (W / ш) ** 2; взято = []; ст = dict(стадия, **{k: v for k, v in вз.items() if k in ('нажим', 'нагрузка', 'краска', 'кисть')}); ст.pop('по_тону', None); ст.pop('кисть_2', None)
-    for j in np.argsort(-(гр[ys, xs] * (1 + я.п['бюджет']['важность'] * я.главное[np.minimum(ys * ш, я.H - 1), np.minimum(xs * ш, я.W - 1)])) + rng.uniform(0, 1e-3, len(ys)), kind='stable'):
+    for j in np.argsort(-гр[ys, xs] + rng.uniform(0, 1e-3, len(ys)), kind='stable'):
         if len(взято) >= n: break
         y, x = int(ys[j]), int(xs[j])
         if any((y - a) ** 2 + (x - b) ** 2 < мин2 for a, b in взято): continue

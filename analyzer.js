@@ -54,11 +54,9 @@ def _собрать(): return _json.dumps(А.собрать(), ensure_ascii=Fals
 def _слой(имя, ширина): return to_js(А.слой_png(имя, ширина))
 def _малые(ширина):
     б, w, h = А.области_малые(ширина); return to_js([to_js(б), w, h])
-def _главное(x, y): return _json.dumps(А.главное(x, y), ensure_ascii=False)
 def _карта():
     a, b = А.карта_байтами(); return to_js([to_js(a), to_js(b)])
 def _сырьё(): return to_js(А.сырьё_байтами())
-def _поднять(npz, js, png): return _json.dumps(А.загрузить_карту(npz.to_bytes(), js.to_bytes(), png.to_bytes()), ensure_ascii=False)
 `);
   А = (имя) => py.globals.get(имя);
 }
@@ -73,7 +71,7 @@ async function исполнитель(job) {
 }
 
 const копия = (u) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength);
-const СЛОИ = ['области', 'крупные', 'план', 'массы', 'главное', 'уверенность', 'направления', 'нейтрально'];
+const СЛОИ = ['области', 'крупные', 'план', 'массы', 'уверенность', 'направления', 'нейтрально'];
 
 function слои_и_карта(job, инфо, какие) {
   const слои = {}, передать = [];
@@ -137,13 +135,6 @@ self.onmessage = (ev) => {
   очередь = очередь.then(async () => {
     try {
       if (m.cmd === 'analyze') await анализ(m);
-      else if (m.cmd === 'main') {            // человек показал главное (x, y — доли сторон) или вернул автомат (x = null)
-        if (!готов) готов = старт(m.job);
-        await готов;
-        if (m.restore) JSON.parse(А('_поднять')(new Uint8Array(m.restore.npz), new Uint8Array(m.restore.json), new Uint8Array(m.restore.png)));
-        const инфо = JSON.parse(А('_главное')(m.x == null ? null : m.x, m.y == null ? null : m.y));
-        слои_и_карта(m.job, инфо, ['главное']);
-      }
     } catch (e) {
       шлю({ type: 'aerror', job: m.job, message: String(e && e.message || e) });
     }
