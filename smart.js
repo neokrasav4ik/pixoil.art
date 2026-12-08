@@ -98,7 +98,7 @@ function spLegend() {
 function spBudget() { const e = $('spBudget'); const v = Math.max(10, Math.round(+e.value || 300)); if (String(v) !== e.value) e.value = v; return v; }      // любое число мазков от 10; список — только подсказки
 function spSmart() { return sp.on && sp.state === 'ready' && sp.forImage === st.imageId && !!sp.map && !spPixel(); }
 // ползунки, которых новое письмо пока не слушает, при галочке неактивны (чтобы не обманывать); сетка и холст остаются: от них размер холста
-const SP_OFF = ['t', 'p', 'big', 'd', 'g', 'k'];
+const SP_OFF = ['t', 'rv', 'pa', 'big', 'd', 'g', 'k'];
 function spControls() {
   const on = sp.on && !spPixel();
   document.body.classList.toggle('sp-paint', on); $('spPaint').hidden = !on; $('spExpert').hidden = !on; if (!on) $('spStages').hidden = true;
