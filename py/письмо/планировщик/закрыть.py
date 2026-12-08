@@ -18,10 +18,15 @@ class Закрыть:
         к = я.х.к; р = я.х.р; h = к['след'] * W / 2.0; f = max(1, int(h / 3.0)); положено = 0
         (sy, sx) = место; y0, x0 = sy.start, sx.start                                       # М — булева маска в рамке `место`, правится на месте
         зт = я.п['затравки']; порог = зт['порог']; фразы = bool(р['фразы']); в_фразе = 0; длина_фразы = 0; где = None
+        кр = стадия.get('края'); Dк = None
+        if кр:          # правки шага 5 (смена 50): края формы — затравки между краями, кисть не толще места, путь не через край
+            Dк = я.карта_краёв(растр, стадия)[0]; я.х.края = (Dк, float(кр['барьер']))
+            Dр = Dк[np.minimum((y0 + np.arange(0, М.shape[0], f)) // 2, Dк.shape[0] - 1)][:, np.minimum((x0 + np.arange(0, М.shape[1], f)) // 2, Dк.shape[1] - 1)]
+            вдали = Dр >= float(кр['затравка_от'])
         for круг_ in range(24):
             Мд = М[::f, ::f]
             if not Мд.any(): break
-            D = ndi.distance_transform_edt(np.pad(Мд, 1))[1:-1, 1:-1]
+            D = ndi.distance_transform_edt(np.pad(Мд & вдали if кр else Мд, 1))[1:-1, 1:-1]
             пд = max(1.0, порог * h / f); k = max(3, int(зт['окно'] * h / f) | 1)
             пики = (D >= пд) & (D == ndi.maximum_filter(D, size=k))
             ys, xs = np.nonzero(пики)
@@ -48,6 +53,7 @@ class Закрыть:
                 if not М[cy, cx]: continue
                 сдв = float(р['сдвиг_затравки']) * h; X, Y = x0 + cx + 0.5 + float(rng.uniform(-сдв, сдв)), y0 + cy + 0.5 + float(rng.uniform(-сдв, сдв))      # затравки по максимумам ложатся почти сеткой: сдвиг её ломает
                 Wх = W * float(np.exp(rng.normal(0, к['ширина_разброс'])))
+                if кр: Wх = max(float(к['мин_px']), min(Wх, float(кр['к_толщине']) * 2.0 * я.до_края(X, Y)))      # кисть не толще места между краями формы (справочник 49, В3: W ≤ 1,1–1,25 ширины формы)
                 L = к['длина_в_ширинах'] * Wх * float(np.clip(np.exp(rng.normal(0, к['длина_разброс'])), *к['длина_пределы']))
                 L = min(L, П.ПЛОЩАДЬ_ХОДА_МАКС / Wх - 1.2 * Wх)                          # память хода растёт с его площадью (поток.py)
                 ид_ = ид if ид is not None else int(растр[min(я.H - 1, y0 + cy), min(я.W - 1, x0 + cx)]); ед_ = ед if ид is not None else (я.х.словарь.get(ид_) if ур == 'массы' else None)
@@ -96,5 +102,10 @@ class Закрыть:
             px = (X + c_ * t[None, :] - s_ * о[:, None]).ravel(); py = (Y + s_ * t[None, :] + c_ * о[:, None]).ravel()
             внутри = (px >= 0) & (px < я.W) & (py >= 0) & (py < я.H); xs = np.clip(px.astype(int), 0, я.W - 1); ys = np.clip(py.astype(int), 0, я.H - 1)
             оч = float(((~закрыто[ys, xs]) & (растр[ys, xs] == ид) & внутри).mean()) * (1.0 - float(штраф))
+            if я.х.края is not None:          # смена 50: вдоль формы — ход идёт дольше, не подходя к краю ближе барьера
+                Dк, бар = я.х.края; цx = np.clip((X + c_ * t).astype(int) // 2, 0, Dк.shape[1] - 1); цy = np.clip((Y + s_ * t).astype(int) // 2, 0, Dк.shape[0] - 1)
+                ок = Dк[цy, цx] >= бар * W / 2.0; с_ = len(t) // 2; вп = ок[с_:]; нз = ок[:с_ + 1][::-1]
+                пробег = (int(np.argmin(вп)) if not вп.all() else len(вп)) + (int(np.argmin(нз)) if not нз.all() else len(нз))
+                оч *= пробег / float(len(t) + 1)
             if лучший is None or оч > лучший[0] + 1e-9: лучший = (оч, θ)
         return лучший[1]
