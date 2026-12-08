@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '48';
+const V = '49';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -20,8 +20,8 @@ const st = {
 
 
 // тексты RU/EN — texts.js; «умный художник» — smart.js (получает от страницы то, что ему нужно, через подключить)
-import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=48';
-import { подключить, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset } from './smart.js?v=48';
+import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=49';
+import { подключить, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset } from './smart.js?v=49';
 подключить({ V, st, tIn, L, spName, addLabels, язык: () => lang, SP_CHIPS, say, markStale, hasPainting, showFinal, download });
 
 let lastStatus = null;   // [ключ, аргументы, доля] — чтобы перевести статус при смене языка
