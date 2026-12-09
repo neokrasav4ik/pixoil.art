@@ -8,7 +8,7 @@
 <meta property="og:title" content="pixoil.art — any picture, painted in oil">
 <meta property="og:description" content="Turn any picture into an oil painting made of real brush strokes, right in your browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=46">
+<link rel="stylesheet" href="style.css?v=53">
 </head>
 <body>
 <header class="top">
@@ -50,11 +50,23 @@
       <input type="range" id="t" min="0" max="1" step="0.05" value="0.75">
     </label>
 
-    <label class="sp-hide ctl">
-      <span class="name"><span data-t="impasto">Paint</span> <span class="tip" tabindex="0" data-t-tip="tipImpasto">?</span></span>
-      <span class="row"><span data-t="ragged">Ragged</span><output id="pOut">0.60</output><span data-t="thick">Impasto</span></span>
-      <input type="range" id="p" min="0" max="1" step="0.05" value="0.6">
-    </label>
+    <div class="sp-hide ctl kr">
+      <label>
+        <span class="name"><span data-t="kRv">Ragged — Solid</span> <span class="tip" tabindex="0" data-t-tip="tipRv">?</span></span>
+        <span class="row"><span data-t="ragged">Ragged</span><output id="rvOut">solid</output><span data-t="solid">Solid</span></span>
+        <input type="range" id="rv" min="0" max="1" step="0.05" value="1">
+      </label>
+      <p class="small krnote" id="rvNote" data-t="rvOff" hidden></p>
+      <div class="prev" id="rvPrev" aria-hidden="true"></div>
+    </div>
+    <div class="sp-hide ctl kr">
+      <label>
+        <span class="name"><span data-t="kPa">Smooth — Impasto</span> <span class="tip" tabindex="0" data-t-tip="tipPa">?</span></span>
+        <span class="row"><span data-t="smoothW">Smooth</span><output id="paOut">smooth</output><span data-t="thick">Impasto</span></span>
+        <input type="range" id="pa" min="0" max="1" step="0.025" value="0.25">
+      </label>
+      <div class="prev" id="paPrev" aria-hidden="true"></div>
+    </div>
     <label class="sp-hide ctl check">
       <input type="checkbox" id="big" checked> <span data-t="big">Bigger strokes</span> <span class="tip" tabindex="0" data-t-tip="tipBig">?</span>
     </label>
@@ -149,6 +161,6 @@
   </aside>
 </main>
 
-<script type="module" src="app.js?v=46"></script>
+<script type="module" src="app.js?v=53"></script>
 </body>
 </html>
