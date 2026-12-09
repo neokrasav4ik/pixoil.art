@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '51';
+const V = '53';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -20,8 +20,8 @@ const st = {
 
 
 // тексты RU/EN — texts.js; «умный художник» — smart.js (получает от страницы то, что ему нужно, через подключить)
-import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=51';
-import { подключить, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset } from './smart.js?v=51';
+import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=53';
+import { подключить, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset } from './smart.js?v=53';
 подключить({ V, st, tIn, L, spName, addLabels, язык: () => lang, SP_CHIPS, say, markStale, hasPainting, showFinal, download });
 
 let lastStatus = null;   // [ключ, аргументы, доля] — чтобы перевести статус при смене языка
@@ -321,7 +321,8 @@ tIn.addEventListener('change', () => {          // «Мазок» сетку н�
 });
 // «Краска» — два ползунка (смена 64, конвейер.краска_по_двум): «Рвано — Плотно» rv 0 рвано … 1 плотно (умолчание) — кроет ли
 // краска сплошь; «Гладко — Пастозно» pa 0 тонко · 0,25 гладко (умолчание) · 1 пастозно — толщина слоя. Прежняя «Краска»:
-// 0 = (0, 0), 0,2 = (0, 0,25), 0,6 = (1, 0,25), 1 = (1, 1), бит в бит. На странице — слова, не числа.
+// 0 = (0, 0), 0,2 = (0, 0,25), 0,6 = (1, 0,25), 1 = (1, 1) — бит в бит на мелкой клетке (письмо «масло»); на крупной
+// клетке (рвани нет) прежнее 0,2 = «Гладко — Пастозно» 0 при любом rv (приёмка 74, Den 09.12 «ok»). На странице — слова, не числа.
 const KR = {
   rv: { el: () => rvIn, words: [[0.125, 'rv0'], [0.375, 'rv1'], [0.625, 'rv2'], [0.875, 'rv3'], [9, 'rv4']], prev: [0, 0.25, 0.5, 0.75, 1] },
   pa: { el: () => paIn, words: [[0.06, 'pa0'], [0.2, 'pa1'], [0.3, 'pa2'], [0.5, 'pa3'], [0.7, 'pa4'], [0.94, 'pa5'], [9, 'pa6']], prev: [0, 0.25, 0.5, 0.75, 1] },
