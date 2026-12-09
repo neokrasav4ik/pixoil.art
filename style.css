@@ -109,6 +109,15 @@ body.sp-paint .sp-hide { display: none; }
 .ctl .row { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 14px; color: var(--mute); }
 .ctl .row > :last-child { text-align: right; }
 .ctl output { color: var(--ink); font-variant-numeric: tabular-nums; }
+/* «Краска» двумя ползунками: под каждым пять кусков одной картины в пяти положениях (смена 64); щёлк — поставить */
+.ctl.kr label { display: block; }
+.prev { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-top: 3px; }
+.prev button { padding: 0; border: 1px solid var(--line); border-radius: 3px; background: none; cursor: pointer; overflow: hidden; line-height: 0; opacity: .75; }
+.prev button.on { border-color: var(--acc2); opacity: 1; }
+.prev button:hover { opacity: 1; }
+.ctl.kr.off label, .ctl.kr.off .prev { opacity: .45; }
+.krnote { margin: 2px 0 0; }
+.prev img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
 input[type=range] { width: 100%; accent-color: var(--acc); margin: 6px 0 0; }
 
 .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
