@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '58';
+const V = '59';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -20,8 +20,8 @@ const st = {
 
 
 // тексты RU/EN — texts.js; «умный художник» — smart.js (получает от страницы то, что ему нужно, через подключить)
-import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=58';
-import { подключить, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=58';
+import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=59';
+import { подключить, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=59';
 подключить({ V, st, tIn, L, spName, addLabels, язык: () => lang, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView });
 
 // смена 55: режим «умный художник» на странице (галочка включена, письмо не пиксельное) — без следов старого письма:
@@ -410,8 +410,8 @@ tIn.addEventListener('change', () => {          // «Мазок» сетку н�
 // 0 = (0, 0), 0,2 = (0, 0,25), 0,6 = (1, 0,25), 1 = (1, 1) — бит в бит на мелкой клетке (письмо «масло»); на крупной
 // клетке (рвани нет) прежнее 0,2 = «Гладко — Пастозно» 0 при любом rv (приёмка 74, Den 09.12 «ok»). На странице — слова, не числа.
 const KR = {
-  rv: { el: () => rvIn, words: [[0.125, 'rv0'], [0.375, 'rv1'], [0.625, 'rv2'], [0.875, 'rv3'], [9, 'rv4']], prev: [0, 0.25, 0.5, 0.75, 1] },
-  pa: { el: () => paIn, words: [[0.06, 'pa0'], [0.2, 'pa1'], [0.3, 'pa2'], [0.5, 'pa3'], [0.7, 'pa4'], [0.94, 'pa5'], [9, 'pa6']], prev: [0, 0.25, 0.5, 0.75, 1] },
+  rv: { el: () => rvIn, words: [[0.125, 'rv0'], [0.375, 'rv1'], [0.625, 'rv2'], [0.875, 'rv3'], [9, 'rv4']] },
+  pa: { el: () => paIn, words: [[0.06, 'pa0'], [0.2, 'pa1'], [0.3, 'pa2'], [0.5, 'pa3'], [0.7, 'pa4'], [0.94, 'pa5'], [9, 'pa6']] },
 };
 function krWord(k, v) { for (const [до, w] of KR[k].words) if (v < до) return L(w); }
 // рвань есть только у письма «масло» (мелкая клетка) при «Мазке» от 0,3: иначе «Рвано — Плотно» серый, с пояснением
@@ -419,20 +419,12 @@ const krRvOn = () => (st.mode == null || st.mode === 'масло') && +tIn.value
 function showKr() {
   const on = krRvOn(); rvIn.closest('.ctl').classList.toggle('off', !on); $('rvNote').hidden = on;
   for (const k of ['rv', 'pa']) {
-    const v = +KR[k].el().value; $(k + 'Out').textContent = krWord(k, v);
-    const пр = KR[k].prev; let j = 0; for (let i = 1; i < пр.length; i++) if (Math.abs(пр[i] - v) < Math.abs(пр[j] - v)) j = i;
-    $(k + 'Prev').querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', i === j); b.title = krWord(k, пр[i]); });
+    $(k + 'Out').textContent = krWord(k, +KR[k].el().value);
   }
 }
-for (const k of ['rv', 'pa']) {          // предпросмотр пяти положений (Ф29а): один кусок картины, написанный в каждом положении
-  const box = $(k + 'Prev'); KR[k].prev.forEach((v, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1;
-    b.innerHTML = `<img src="img/краска_${k}_${i}.jpg?v=${V}" alt="" loading="lazy">`;
-    b.addEventListener('click', () => { const e = KR[k].el(); e.value = v; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); });
-    box.appendChild(b);
-  });
-  KR[k].el().addEventListener('input', showKr);
-}
+// картинки пяти положений под ползунками «Краски» убраны по слову Den 10.12 16:23 UTC («в обычном режиме … картинки подсказки
+// (с цветком) — не нужны. убрать»), смена 83
+for (const k of ['rv', 'pa']) KR[k].el().addEventListener('input', showKr);
 tIn.addEventListener('input', showKr);
 bigIn.addEventListener('change', () => {       // «Крупный мазок» сетку не меняет
   if (st.busy) st.pending = true;
