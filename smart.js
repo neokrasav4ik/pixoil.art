@@ -1,7 +1,7 @@
 // pixoil.art — «умный художник» на странице: анализ картинки и слои карты (шаг 2), стиль карточками, рецепт и ручки по
 // стадиям, лента стадий (шаги 3а–4). Старое письмо — app.js; тексты — texts.js; сборка стиля «общее + отличия» — recipe.js.
 // Что нужно от страницы (состояние, статус, показ картины), app.js отдаёт через подключить() — без обратного импорта.
-import { собрать } from './recipe.js?v=51';
+import { собрать } from './recipe.js?v=57';
 const $ = (id) => document.getElementById(id);
 let V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView;
 export function подключить(о) { ({ V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView } = о); }
@@ -98,7 +98,7 @@ function spLegend() {
 function spBudget() { const e = $('spBudget'); const v = Math.max(10, Math.round(+e.value || 300)); if (String(v) !== e.value) e.value = v; return v; }      // любое число мазков от 10; список — только подсказки
 function spSmart() { return sp.on && sp.state === 'ready' && sp.forImage === st.imageId && !!sp.map && !spPixel(); }
 // ползунки, которых новое письмо пока не слушает, при галочке неактивны (чтобы не обманывать); сетка и холст остаются: от них размер холста
-const SP_OFF = ['t', 'p', 'big', 'd', 'g', 'k'];
+const SP_OFF = ['t', 'rv', 'pa', 'big', 'd', 'g', 'k'];
 let spWas = false;
 function spControls() {
   const on = sp.on && !spPixel();
