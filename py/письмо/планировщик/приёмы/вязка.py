@@ -25,19 +25,19 @@ def положить(я, стадия, вз, n, rng):
     Места — точки границ пятен, где соседние пятна сильнее всего расходятся тоном, не ближе ширины кисти друг к другу;
     ход идёт вдоль границы (поперёк перепада сглаженной светлоты), цвет — с той стороны, куда попала его середина."""
     if n < 1: return 0
-    растр, словарь = я.уровень('массы', я._Wм); ш = 4; L = растр[::ш, ::ш]; тон = np.zeros(int(L.max()) + 1, np.float32)
+    растр, словарь = я.уровень('массы', я.х.Wм); ш = 4; L = растр[::ш, ::ш]; тон = np.zeros(int(L.max()) + 1, np.float32)
     for i, e in словарь.items(): тон[i] = e['тон']
     T = тон[L]; гр = np.zeros(L.shape, np.float32); d = np.abs(T[:, 1:] - T[:, :-1]); гр[:, 1:] = np.maximum(гр[:, 1:], d); d = np.abs(T[1:] - T[:-1]); гр[1:] = np.maximum(гр[1:], d)
     ys, xs = np.nonzero(гр >= float(вз['перепад_от']))
     if len(ys) == 0: return 0
     Yг = ndi.gaussian_filter(np.sqrt(np.maximum(я._Yмал, 0)), float(вз['сглаживание'])); gy, gx = np.gradient(Yг)
-    W = float(np.clip(вз['ширина'] * я._Wм, я._к['мин_px'], я.ширина_макс(стадия))); мин2 = (W / ш) ** 2; взято = []; ст = dict(стадия, **{k: v for k, v in вз.items() if k in ('нажим', 'нагрузка', 'краска', 'кисть')}); ст.pop('по_тону', None); ст.pop('кисть_2', None)
-    for j in np.argsort(-(гр[ys, xs] * (1 + я.п['бюджет']['важность'] * я.главное[np.minimum(ys * ш, я.H - 1), np.minimum(xs * ш, я.W - 1)])) + rng.uniform(0, 1e-3, len(ys)), kind='stable'):
+    W = float(np.clip(вз['ширина'] * я.х.Wм, я.х.к['мин_px'], я.ширина_макс(стадия))); мин2 = (W / ш) ** 2; взято = []; ст = dict(стадия, **{k: v for k, v in вз.items() if k in ('нажим', 'нагрузка', 'краска', 'кисть')}); ст.pop('по_тону', None); ст.pop('кисть_2', None)
+    for j in np.argsort(-гр[ys, xs] + rng.uniform(0, 1e-3, len(ys)), kind='stable'):
         if len(взято) >= n: break
         y, x = int(ys[j]), int(xs[j])
         if any((y - a) ** 2 + (x - b) ** 2 < мин2 for a, b in взято): continue
         взято.append((y, x)); θ = math.atan2(float(gy[y, x]), float(gx[y, x])) + math.pi / 2 + math.radians(float(rng.normal(0, вз['разброс_угла'])))
         Lх = float(вз['длина_в_ширинах']) * W * float(rng.uniform(*вз['длина_разброс'])); e = np.array([math.cos(θ), math.sin(θ)]) * Lх / 2; a = np.array([x * ш + ш / 2, y * ш + ш / 2], float)
         путь = np.array([a - e, a - e / 2, a, a + e / 2, a + e]); ид = int(растр[min(я.H - 1, int(a[1])), min(я.W - 1, int(a[0]))])
-        я._фраза = None; я.мазок(ст, 'массы', ид, путь, W, rng, растр, ид, ед=словарь.get(ид), просто=True); я.n(стадия['имя'] + ': вязка')
+        я.х.фраза = None; я.мазок(ст, 'массы', ид, путь, W, rng, растр, ид, ед=словарь.get(ид), просто=True); я.n(стадия['имя'] + ': вязка')
     return len(взято)
