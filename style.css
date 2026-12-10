@@ -62,7 +62,6 @@ body.sp-paint .sp-hide { display: none; }
 /* «Умный художник»: просмотр карт поверх картинки */
 .mapwrap { display: none; position: relative; max-width: 100%; line-height: 0; }
 .mapwrap img { display: block; max-width: 100%; max-height: min(78vh, 1000px); width: auto; height: auto; }
-.mapwrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .has-image.map-on .mapwrap { display: block; }
 .has-image.map-on #view, .has-image.map-on #final { display: none; }
 .mapread { min-height: 0; margin-top: 4px; }
@@ -166,6 +165,7 @@ body.sp-paint #xpRow { display: none; }
 .chips button.on { color: var(--ink); border-color: var(--acc2); background: #ffffff14; }
 /* лента стадий под холстом */
 .ribbon { display: flex; gap: 10px; overflow-x: auto; padding: 10px 2px 4px; }
+.ribbon[hidden] { display: none; }      /* смена 70 (№84): без этого display: flex перебивал hidden — лента прошлой картины висела под новым письмом */
 .ribbon figure { margin: 0; flex: 0 0 auto; width: 132px; }
 .ribbon figure.on img { outline: 2px solid var(--acc2); }
 .ribbon img { width: 132px; height: 96px; object-fit: contain; background: #0003; border-radius: 6px; display: block; cursor: pointer; }
@@ -195,3 +195,18 @@ body.sp-paint #xpRow { display: none; }
 .opyty .opout { word-break: break-word; font-family: ui-monospace, monospace; font-size: 11px; }
 .opcolours .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .opcolours input[type=color] { width: 28px; height: 22px; padding: 0; border: 1px solid var(--line); background: none; }
+/* смена 55: шторка «фото / картина» поверх готовой (или остановленной) картины */
+.cmpbtn { position: absolute; top: 8px; left: 8px; z-index: 3; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #1b1714d9; color: var(--ink); font-size: 13px; cursor: pointer; }
+.cmpbtn.on { border-color: var(--acc2); }
+.cmp { position: absolute; inset: 0; z-index: 2; cursor: ew-resize; touch-action: none; user-select: none; }
+.cmp canvas.cmpnat { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cmpbar { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--acc2); box-shadow: 0 0 0 1px #0006; }
+.cmpbar::after { content: '⇆'; position: absolute; top: 50%; left: -15px; width: 28px; height: 28px; margin-top: -14px; border-radius: 50%; background: var(--acc2); color: #1b1714; font-size: 16px; line-height: 28px; text-align: center; }
+.cmpbar:focus-visible::after { outline: 2px solid var(--ink); }
+.cmptag { position: absolute; bottom: 8px; z-index: 1; padding: 1px 8px; border-radius: 5px; background: #1b1714c0; color: var(--ink); font-size: 12px; pointer-events: none; }
+.cmptag.l { left: 8px; } .cmptag.r { right: 8px; }
+.has-image.final-on .lightsw { z-index: 3; }
+/* карты анализа свёрнуты */
+.spmapd { margin-top: 8px; }
+.spmapd summary { cursor: pointer; color: var(--mute); }
+@media (max-width: 600px) { .cmpbtn { top: auto; bottom: 34px; } }

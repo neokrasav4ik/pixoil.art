@@ -2,7 +2,7 @@
 import { loadPyodide } from './pyodide/pyodide.mjs';
 
 const V = new URL(import.meta.url).searchParams.get('v') || '';
-let py = null, ключ = null, сторона = 0, работа = 0, карта_ид = null;
+let py = null, ключ = null, сторона = 0, работа = 0, карта_ид = null, натура_ключ = null;
 const шлю = (m, t) => self.postMessage(m, t || []);
 
 async function старт() {
@@ -65,6 +65,19 @@ def _умно_снимок():
 def _умно_итог(вышло):
     инфо, png, плоско = К.умно_итог(вышло)
     return to_js([_json.dumps(инфо, ensure_ascii=False), to_js(png), to_js(плоско)])
+# смена 55: «натура» для шторки «фото / картина» — фото на холсте нового письма, ровно как цель письма (конвейер.умно_на_холст,
+# out['цель']): та же раскладка, та же укладка. Только читает; зовётся лишь при галочке «умный художник».
+def _натура():
+    import os, numpy as np, раскладка
+    п = os.path.join(К.ТУТ, 'анализ')
+    if п not in sys.path: sys.path.insert(0, п)
+    import карта as КР
+    кадр = К.кадр_раскладки()
+    rgb, альфа = раскладка.загрузить(К._вход); rgb = np.clip(np.asarray(rgb) + 0.5, 0, 255).astype(np.uint8)
+    ув = КР.укладка_сайта(кадр['вход'], кадр['вход'], кадр['кадр'], кадр['фаза'], кадр['S'], кадр['сетка'], кадр['кл'], фигура=кадр['фигура'])
+    ц = К._на_холст_картинку(rgb[..., :3], ув); h, w = ц.shape[:2]
+    rgba = np.empty((h, w, 4), np.uint8); rgba[..., :3] = ц; rgba[..., 3] = 255
+    return to_js([int(w), int(h), to_js(rgba.tobytes())])
 `);
   шлю({ type: 'ready' });
 }
@@ -291,6 +304,15 @@ self.onmessage = async (ev) => {
       сторона = инфо['сторона'];
       const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
       шлю({ type: 'layout', job: m.job, info: инфо, png: b }, [b]);
+    }
+    // смена 55: при галочке «умный художник» страница просит «натуру» (фото на холсте письма) — один раз на раскладку
+    if (m.natura && натура_ключ !== ключ) {
+      натура_ключ = ключ;
+      try {      // сбой шторки не должен ронять письмо (справочник смены 55, ekspert/otvet_1.md)
+        const [w, h, u] = py.globals.get('_натура')();
+        const b = u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength);
+        шлю({ type: 'natura', key: m.imageId, w, h, rgba: b }, [b]);
+      } catch (e) { шлю({ type: 'note', job: m.job, message: 'натура: ' + String(e && e.message || e).slice(0, 300) }); }
     }
     if (!m.paint) return;
     шлю({ type: 'stage', stage: 'paint', job: m.job });
