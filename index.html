@@ -9,7 +9,7 @@
 <meta property="og:description" content="Turn any picture into an oil painting made of real brush strokes, right in your browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=58">
+<link rel="stylesheet" href="style.css?v=59">
 </head>
 <body>
 <header class="top">
@@ -49,7 +49,6 @@
         <input type="range" id="rv" min="0" max="1" step="0.05" value="1">
       </label>
       <p class="small krnote" id="rvNote" data-t="rvOff" hidden></p>
-      <div class="prev" id="rvPrev" aria-hidden="true"></div>
     </div>
     <div class="sp-hide ctl kr">
       <label>
@@ -57,7 +56,6 @@
         <span class="row"><span data-t="smoothW">Smooth</span><output id="paOut">smooth</output><span data-t="thick">Impasto</span></span>
         <input type="range" id="pa" min="0" max="1" step="0.025" value="0.25">
       </label>
-      <div class="prev" id="paPrev" aria-hidden="true"></div>
     </div>
     <label class="sp-hide ctl check">
       <input type="checkbox" id="big" checked> <span data-t="big">Bigger strokes</span> <span class="tip" tabindex="0" data-t-tip="tipBig">?</span>
@@ -179,6 +177,6 @@
   <p id="ver"></p>
 </footer>
 
-<script type="module" src="app.js?v=58"></script>
+<script type="module" src="app.js?v=59"></script>
 </body>
 </html>
