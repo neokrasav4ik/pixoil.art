@@ -159,7 +159,7 @@ def решить(цвет_лин, п, области=None):
         if темп:
             tt = np.tanh((L1 - np.interp(раздел, xs, кривая)) / ширина); ab = ab + (0.02 * темп * tt)[:, None] * ось[None]
         if тюбики is not None:
-            об = _в_оболочку(ab * np.interp(np.arctan2(ab[:, 1], ab[:, 0]), углы, сжать)[:, None], тюбики); ab = ab + строго * (об + гармония * (_к_палитре(L1, об, тюбики) - об) - ab)
+            об = _в_оболочку(ab * np.interp(np.arctan2(ab[:, 1], ab[:, 0]), углы, сжать)[:, None], тюбики); ab = ab + строго * ((об + гармония * (_к_палитре(L1, об, тюбики) - об) if гармония else об) - ab)
         вых[y0:y0 + 256] = np.clip(из_оклаб(np.concatenate([L1[:, None], ab], 1)), 0.0, 1.0).reshape(-1, W, 3).astype(np.float32)
 
     Lн = np.interp(L, xs, кривая)
@@ -249,12 +249,17 @@ def _в_оболочку(ab, T):
     """окраска → она же, если это смесь красок палитры (внутри оболочки), иначе ближайшая смесь на её краю."""
     V = _оболочка(T); n = len(V)
     if n < 3: return _к_палитре(None, ab, T)
-    внутри = np.ones(len(ab), bool); луч = ab.copy(); луч_d = np.full(len(ab), np.inf)
+    внутри = np.ones(len(ab), bool)
     for i in range(n):
         A, d = V[i], V[(i + 1) % n] - V[i]; внутри &= (d[0] * (ab[:, 1] - A[1]) - d[1] * (ab[:, 0] - A[0])) >= -1e-9
-        t_ = np.clip(((ab - A) @ d) / max(1e-12, float(d @ d)), 0, 1); q = A + t_[:, None] * d; e = ((q - ab) ** 2).sum(1)
-        м_ = e < луч_d; луч = np.where(м_[:, None], q, луч); луч_d = np.where(м_, e, луч_d)
-    return np.where(внутри[:, None], ab, луч)
+    вых = np.array(ab, np.float64); вне = np.flatnonzero(~внутри)          # почти все окраски фото — уже смеси палитры: ближайшую смесь ищем только для тех, что вне (скорость на полном кадре)
+    if len(вне):
+        x = вых[вне]; луч = x.copy(); луч_d = np.full(len(x), np.inf)
+        for i in range(n):
+            A, d = V[i], V[(i + 1) % n] - V[i]; t_ = np.clip(((x - A) @ d) / max(1e-12, float(d @ d)), 0, 1); q = A + t_[:, None] * d; e = ((q - x) ** 2).sum(1)
+            м_ = e < луч_d; луч = np.where(м_[:, None], q, луч); луч_d = np.where(м_, e, луч_d)
+        вых[вне] = луч
+    return вых
 
 
 def _к_палитре(L, ab, T):
