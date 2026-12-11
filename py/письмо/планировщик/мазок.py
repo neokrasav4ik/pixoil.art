@@ -73,7 +73,7 @@ class Мазок:
             lo, hi = я._Y_пределы; гл = math.sqrt(hi) - math.sqrt(lo)
             if м.sum() < 12: кэш[кр_] = None
             else:
-                Y = np.sqrt(np.maximum(я.цвет_лин[::4, ::4][м] @ k, 0.0)); a, b = [float(v) for v in np.percentile(Y, [5, 95])]
+                Y = np.sqrt(np.maximum(я.фото_лин[::4, ::4][м] @ k, 0.0)); a, b = [float(v) for v in np.percentile(Y, [5, 95])]      # смена 106 (Ф1): свет и тень предмета — по шкале фото, решение (ключ, светотень) их сдвигает
                 мин = float(я.п['цвет'].get('тон_мин_диапазон', 0.3)) * гл
                 if b - a < мин: c = 0.5 * (a + b); a, b = c - 0.5 * мин, c + 0.5 * мин
                 кэш[кр_] = (a, b)
