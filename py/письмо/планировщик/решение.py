@@ -183,7 +183,7 @@ def _тюбики(lab, м, X, ц, j):
     for i in range(len(ц)):
         g = X[j == i]
         if not len(g): continue
-        cg = np.hypot(g[:, 0], g[:, 1]); яр = g[cg >= np.percentile(cg, 90)].mean(0)      # насыщенный край группы
+        cg = np.hypot(g[:, 0], g[:, 1]); яр = g[cg >= np.percentile(cg, 97)].mean(0)      # насыщенный край группы
         T.append([float(Lx[j == i].mean()), яр[0], яр[1]])
     T = np.array(T); return T[np.argsort(T[:, 0])]
 
