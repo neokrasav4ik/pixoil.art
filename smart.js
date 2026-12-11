@@ -156,7 +156,7 @@ function spStages(going) {
     t.textContent = (st.stages.length + 1) + '. ' + L('spStopFig', st.stopN); c.appendChild(t); c.appendChild(b); f.appendChild(im); f.appendChild(c); p.appendChild(f);
   }
 }
-function spNewImage() { if (sp.on) { spKill(); sp.state = 'off'; sp.forImage = -1; sp.info = null; sp.layers = {}; spShow('off'); spMapVis(false); spStart(); } }
+function spNewImage() { spDecision(null); if (sp.on) { spKill(); sp.state = 'off'; sp.forImage = -1; sp.info = null; sp.layers = {}; spShow('off'); spMapVis(false); spStart(); } }
 // перед письмом поток анализа отпускается: память сетей и его Python свободны, слои и карта остаются у страницы
 function spBeforePaint() { for (const s of st.stages) if (s.url) URL.revokeObjectURL(s.url); $('spStages').hidden = true; if (sp.worker) { spKill(); sp.job++; if (sp.state === 'loading') { sp.state = 'off'; sp.forImage = -1; spNote('sp_paused'); } } spShow('off'); spMapVis(false); }      // слои на время письма убраны
 function spAfterPaint() { if (sp.on && sp.state !== 'ready') spStart(); if (sp.on && sp.state === 'ready') spMapVis(true); }
@@ -228,17 +228,29 @@ function spMoved() { let n = 0; for (const w in sp.knobs) for (const k in sp.kno
 function spKnobs() {
   const box = $('spKnobs'); box.innerHTML = ''; if (!sp.recipe || !sp.table) return;
   const T = sp.table['ручки'];
-  for (const where of ['грунт', ...spStages0()]) {
+  for (const where of ['картина', 'грунт', ...spStages0()]) {      // «картина» — решение картины (шаг 6б): тон, свет, палитра
     const ks = Object.keys(T).filter(k => (T[k]['стадии'] || []).includes(where) && (T[k]['сайт'] === true || (Array.isArray(T[k]['сайт']) && T[k]['сайт'].includes(where)))); if (!ks.length) continue;      // ручка на сайте — только прошедшая лист пяти положений
     const d = document.createElement('details'); d.className = 'expstage'; d.open = where !== 'грунт';
-    const sm = document.createElement('summary'); sm.textContent = spName(where); d.appendChild(sm);
+    const sm = document.createElement('summary'); sm.textContent = spName(where === 'картина' ? 'решение картины' : where); d.appendChild(sm);
+    if (where === 'картина') { const p = document.createElement('p'); p.className = 'small spdec'; p.id = 'spDecision'; d.appendChild(p); }
     for (const k of ks) {
       const o = T[k], ru = язык() === 'ru', words = ru ? o['слова'] : (o['слова_en'] || o['слова']), name = ru ? (o['имя'] || k) : (o['имя_en'] || o['имя'] || k);
-      const c = document.createElement('label'); c.className = 'ctl small'; c.dataset.knob = k; c.dataset.where = where;
+      const c = document.createElement(o['предпросмотр'] ? 'div' : 'label'); c.className = 'ctl small'; c.dataset.knob = k; c.dataset.where = where;
       const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = name;
       if (язык() === 'ru' && o['подсказка']) { const tp = document.createElement('span'); tp.className = 'tip'; tp.tabIndex = 0; tp.textContent = '?'; tp.dataset.tip = o['подсказка']; nm.appendChild(document.createTextNode(' ')); nm.appendChild(tp); }
       c.appendChild(nm);
-      if (o['вид'] === 'выбор') {
+      if (o['вид'] === 'выбор' && o['предпросмотр']) {      // Ф29: ручка с картинками своих положений на образце, текущее подсвечено, подписи словами
+        const row = document.createElement('span'); row.className = 'pv'; row.setAttribute('role', 'radiogroup');
+        const mark = () => row.querySelectorAll('button').forEach(b => { const on = b.dataset.v === String(spKnobVal(where, k)); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+        Object.keys(o['значения']).forEach((v, i) => {
+          const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.setAttribute('role', 'radio');
+          const im = document.createElement('img'); im.loading = 'lazy'; im.alt = ''; im.src = `img/ручки/${k}_${v}.jpg?v=${V}`; b.appendChild(im);
+          const t = document.createElement('span'); t.textContent = words[i] || v; b.appendChild(t);
+          b.addEventListener('click', () => { (sp.knobs[where] = sp.knobs[where] || {})[k] = v; mark(); spKnobMark(c); spChanged(); });
+          row.appendChild(b);
+        });
+        mark(); c.appendChild(row);
+      } else if (o['вид'] === 'выбор') {
         const sel = document.createElement('select'); Object.keys(o['значения']).forEach((v, i) => { const q = document.createElement('option'); q.value = v; q.textContent = words[i] || v; sel.appendChild(q); });
         sel.value = spKnobVal(where, k); sel.addEventListener('change', () => { (sp.knobs[where] = sp.knobs[where] || {})[k] = sel.value; spKnobMark(c); spChanged(); }); c.appendChild(sel);
       } else {
@@ -252,7 +264,13 @@ function spKnobs() {
     }
     box.appendChild(d);
   }
-  spRecipeNote();
+  spRecipeNote(); spDecision();
+}
+// что решил художник (шаг 6б, правило 1 плана Ф): слова из итога последнего письма; до письма — подсказка
+function spDecision(i) {
+  if (i !== undefined) sp.decision = i && i['решение'] ? i['решение'] : null;
+  const e = $('spDecision'); if (!e) return; const d = sp.decision;
+  e.textContent = d ? L('sp_decided', язык() === 'ru' ? d['слова'] : (d['слова_en'] || d['слова'])) : L('sp_decide_later');
 }
 function spKnobMark(c) { c.classList.toggle('moved', spKnobVal(c.dataset.where, c.dataset.knob) !== spStyleKnob(c.dataset.where, c.dataset.knob)); spRecipeNote(); }
 function spRecipeNote() { if (sp.recipe) $('spRecipeName').textContent = L('sp_recipe', sp.style === 'свой' ? (sp.recipe['имя'] || L('spOwn')) : spName(sp.style), spMoved()); }
@@ -345,4 +363,4 @@ function opAfter(i) { $('opOut').textContent = i && i['опыт'] ? JSON.stringi
 $('opOn').addEventListener('change', () => { op.on = $('opOn').checked; $('opBody').hidden = !op.on; if (op.on) opLoad(); spChanged(); });
 $('opPick').addEventListener('change', () => { op.name = $('opPick').value; opDraw(); spChanged(); });
 
-export { opPayload, opAfter, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck };
+export { spDecision, opPayload, opAfter, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck };

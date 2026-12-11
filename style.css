@@ -303,3 +303,11 @@ body:not(.has-image) .thumbs { display: none; }
   .empty { padding: 28px 18px; }
   .empty .big { font-size: 26px; }
 }
+
+/* шаг 6б, Ф29: ручка-выбор с картинками своих положений (решение картины) */
+.pv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+.pv button { display: flex; flex-direction: column; gap: 3px; padding: 3px 3px 5px; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; color: var(--ink2); font: inherit; font-size: 11.5px; line-height: 1.2; text-align: center; cursor: pointer; }
+.pv button:hover { border-color: var(--line2); color: var(--ink); }
+.pv button.on { border-color: var(--copper); background: var(--surface-control); color: var(--ink); }
+.pv img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; background: var(--bg-thumb); display: block; }
+.spdec { color: var(--ink2); margin: 4px 0 2px; }
