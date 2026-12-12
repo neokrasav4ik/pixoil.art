@@ -42,7 +42,7 @@ class Оценка:
 
     def след_план(я, Q, W):
         """клетки плана под ходом (полоса шириной след · W вдоль опор Q, как кладёт `_положить_план`): (iy, ix)."""
-        r = max(1, int(round(я.х.к['след'] * W / 8.0))); Hп, Wп = я._холст_план.shape[:2]
+        r = max(1, int(round(я.х.к.get('след_холста', я.х.к['след']) * W / 8.0))); Hп, Wп = я._холст_план.shape[:2]
         P = np.asarray(Q, float) / 4.0; seg = np.hypot(*np.diff(P, axis=0).T) if len(P) > 1 else np.zeros(0)
         точки = np.array([P[0]] + [P[i] + (P[i + 1] - P[i]) * t for i in range(len(P) - 1) for t in np.linspace(0, 1, max(2, int(seg[i] / max(1, r)) + 1))[1:]])
         x0 = max(0, int(точки[:, 0].min()) - r); x1 = min(Wп, int(точки[:, 0].max()) + r + 1); y0 = max(0, int(точки[:, 1].min()) - r); y1 = min(Hп, int(точки[:, 1].max()) + r + 1)
