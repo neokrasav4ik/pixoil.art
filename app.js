@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '63';
+const V = '65';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -20,8 +20,8 @@ const st = {
 
 
 // тексты RU/EN — texts.js; «умный художник» — smart.js (получает от страницы то, что ему нужно, через подключить)
-import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=63';
-import { подключить, spDecision, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=63';
+import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=65';
+import { подключить, spDecision, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=65';
 подключить({ V, st, tIn, L, spName, addLabels, язык: () => lang, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView });
 
 // смена 55: режим «умный художник» на странице (галочка включена, письмо не пиксельное) — без следов старого письма:
@@ -123,7 +123,12 @@ function onMsg(w, m) {
     // fallthrough
     case 'prog':
       st.total = m.total; st.lastN = m.n;
-      say('s_frame', [m.n, secs()], m.n / Math.max(m.total, m.n * 1.1));
+      if (thinking()) say('sp_think', [st.think, m.n, secs()], m.n / Math.max(m.total, m.n * 1.1));      // смена 115: художник ещё и обдумывает следующую стадию
+      else say('s_frame', [m.n, secs()], m.n / Math.max(m.total, m.n * 1.1));
+      break;
+    case 'think':                // смена 115 (жалоба Den 12.12): умный художник обдумывает стадию — где он сейчас, а не немая пауза
+      st.think = m; st.thinkAt = performance.now();
+      say('sp_think', [m, st.lastN || 0, secs()], st.lastN ? st.lastN / Math.max(st.total || 0, st.lastN * 1.1) : null);
       break;
     case 'stagepng':             // умный художник: снимок холста на границе стадии
       st.stages.push({ name: m.name, index: m.index, png: m.png, flat: m.flat }); window.__pixoilStages = st.stages;
@@ -207,6 +212,7 @@ function stopShot() {
   }, 'image/png');
 }
 
+function thinking() { return !!st.think && performance.now() - st.thinkAt < 2500; }      // смена 115: весть о раздумье свежая
 function secs() { return Math.round((performance.now() - st.t0) / 1000); }
 function escapeHtml(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
 
@@ -311,7 +317,7 @@ function run(paint) {
     cores: navigator.hardwareConcurrency || 2, mem: navigator.deviceMemory || 0, mobile: MOBILE, workers: +$('w').value };
   if (smartMode()) msg.natura = true;      // смена 55: фото на холсте письма — для поля до письма и шторки (старое письмо его не просит)
   if (st.sentImageTo !== st.worker) { msg.image = st.image.slice(0); st.sentImageTo = st.worker; }
-  if (paint) { st.stages = []; window.__pixoilStages = st.stages; st.lastN = 0; st.total = 0; st.frameK = 1; stopClear(); st.tag = smart ? spFileTag() : null; document.body.classList.toggle('sp-painted', !!smart); }
+  if (paint) { st.think = null; st.stages = []; window.__pixoilStages = st.stages; st.lastN = 0; st.total = 0; st.frameK = 1; stopClear(); st.tag = smart ? spFileTag() : null; document.body.classList.toggle('sp-painted', !!smart); }
   if (smart) {                              // карта областей уходит воркеру письма (один раз на карту и воркер)
     msg.smart = { budget: spBudget(), mapId: sp.mapId, passport: spPassport(), stop: $('spStop').value || null };
     const opyt = opPayload(); if (opyt) msg.smart.opyt = opyt;      // поиски: только когда «Опыты» включены — иначе сообщение то же, что без них
