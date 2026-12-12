@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '61';
+const V = '63';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -20,8 +20,8 @@ const st = {
 
 
 // тексты RU/EN — texts.js; «умный художник» — smart.js (получает от страницы то, что ему нужно, через подключить)
-import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=61';
-import { подключить, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=61';
+import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=63';
+import { подключить, spDecision, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=63';
 подключить({ V, st, tIn, L, spName, addLabels, язык: () => lang, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView });
 
 // смена 55: режим «умный художник» на странице (галочка включена, письмо не пиксельное) — без следов старого письма:
@@ -149,7 +149,7 @@ function onMsg(w, m) {
       if (i['режим'] === 'умный') say('sp_done', [i, secs()]); else
       say('s_done', [i['мазков'], secs(), { W: i.W, H: i.H }]);
       st.painted = st.worker; setExport(i['экспорт'] !== false); spAfterPaint();
-      opAfter(i);
+      opAfter(i); if (i['режим'] === 'умный') spDecision(i);
       if (i['режим'] === 'умный') { spStages(); spCheck(i['вышло_за_рамку'] || 0); }      // замечание приёмки шага 3а: о выходе за рамку страница говорит — с смены 55 строкой под «Картами анализа»
       if (st.pending) { st.pending = false; markStale(); run(false); }   // ползунки двигали во время письма — только сетка
       break;
