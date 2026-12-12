@@ -20,6 +20,7 @@ async function старт() {
     const b = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
     шлю({ type: 'frame', png: b, n, total: всего }, [b]);
   });
+  py.globals.set('_мысль_js', (стадия, проба, попытка, k, N, ходов) => шлю({ type: 'think', job: работа, stage: стадия, probe: проба, try: попытка, k, N, n: ходов }));      // смена 115: письмо одним маляром и запасной путь
   py.globals.set('_стадия_js', (имя, номер, png, плоско) => {
     const a = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength), b = плоско.buffer.slice(плоско.byteOffset, плоско.byteOffset + плоско.byteLength);
     шлю({ type: 'stagepng', job: работа, name: имя, index: номер, png: a, flat: b }, [a, b]);
@@ -55,13 +56,23 @@ import json as _json
 def _умно_карта(npz, js): return _json.dumps(К.умно_карта(npz.to_bytes(), js.to_bytes()), ensure_ascii=False)
 def _стадия(имя, номер, png, плоско): _стадия_js(имя, номер, to_js(png), to_js(плоско))
 def _умно_писать(бюджет, сид, каждые, паспорт, до, опыт=''):
+    К.умно_мысль(_мысль_js)      # смена 115: показ раздумья (обёртки ставятся один раз, картину не меняют)
     инфо, png, плоско = К.умно_писать(бюджет, сид, _кадр, _стадия, каждые=каждые, паспорт_=паспорт or 'собранный', до_стадии=до or None, опыт=опыт or None)
     return to_js([_json.dumps(инфо, ensure_ascii=False), to_js(png), to_js(плоско)])
-def _умно_начать(бюджет, сид, K, паспорт, до, опыт=''): return К.умно_начать(бюджет, сид, K, паспорт or 'собранный', None, до or None, опыт or None)
+def _умно_начать(бюджет, сид, K, паспорт, до, опыт=''):
+    К.умно_мысль(_мысль_js)
+    return К.умно_начать(бюджет, сид, K, паспорт or 'собранный', None, до or None, опыт or None)
 def _умно_взгляд(w, b): К.умно_взгляд(w, b.to_bytes())
 def _умно_вид(w, a, b): К.умно_вид(w, a.to_bytes(), b.to_bytes())
 def _умно_снимок():
     png, плоско = К.умно_снимок(); return to_js([to_js(png), to_js(плоско)])
+# смена 115: план считает свой поток (planner.js) — отдать ему План и принять обратно в конце; показ раздумья планировщика
+def _умно_отдать():
+    import pickle
+    return to_js(pickle.dumps({k: v for k, v in К._умно.items() if k != 'г'}, protocol=pickle.HIGHEST_PROTOCOL))
+def _умно_вернули(б):
+    import pickle
+    К._умно.update(pickle.loads(б.to_bytes()))
 def _умно_итог(вышло):
     инфо, png, плоско = К.умно_итог(вышло)
     return to_js([_json.dumps(инфо, ensure_ascii=False), to_js(png), to_js(плоско)])
@@ -197,6 +208,30 @@ async function писать_маслом(m, K, сторона_) {
 // План и расклад — конвейер.умно_* (py/письмо/умный_план.py, умные_ядра.py). Маляр 0 держит весь холст и кладёт длинные
 // ходы через несколько полос, остальные — свои полосы; на границе каждой стадии маляры сдают вид своих полос — снимок холста.
 // Итог бит в бит тот же, что у одного маляра. Экспорт крупнее в новом режиме скрыт до шага 9 (запись = null).
+// Смена 115 (жалоба Den 12.12): план считает свой поток — планировщик (planner.js); здесь только кладут пачки и снимают
+// стадии. Пока маляры пишут стадию, планировщик уже считает следующую (холст ему нужен только на «просветы»), а его ход
+// раздумья идёт на страницу. Не поднялся планировщик или включены «Опыты» — план считается здесь, как прежде.
+let план_ = null;
+function планировщик() {
+  if (план_) return план_;
+  const в = new Worker(new URL('./planner.js?v=' + V, import.meta.url), { type: 'module' });
+  const п = { в, очередь: [], ждёт: null, беда: null, на: null };
+  п.готов = new Promise((да, нет) => { п.да = да; п.нет = нет; }); п.готов.catch(() => {});
+  const будить = () => { if (п.ждёт) { const f = п.ждёт; п.ждёт = null; f(); } };
+  const упал = (e) => { п.беда = e; п.нет(e); будить(); };
+  в.onmessage = (ev) => {
+    const d = ev.data;
+    if (d.type === 'ready') п.да();
+    else if (d.type === 'think') { if (п.на) п.на(d); }
+    else if (d.type === 'error') упал(new Error(d.message));
+    else { п.очередь.push(d); будить(); }
+  };
+  в.onerror = (e) => упал(new Error('планировщик: ' + String(e.message || e)));
+  п.взять = async () => { for (;;) { if (п.беда) throw п.беда; if (п.очередь.length) return п.очередь.shift(); await new Promise(r => { п.ждёт = r; }); } };
+  план_ = п;
+  return п;
+}
+
 async function писать_умно(m, K) {
   const К = py.globals.get('К'), ум = m.smart;
   const опыт = ум.opyt ? JSON.stringify(ум.opyt) : '';      // поиски: опыт под галочкой «Опыты» (py/поиски)
@@ -204,6 +239,15 @@ async function писать_умно(m, K) {
   if (нач.K < 2) { К.умно_бросить(); return null; }           // холст в одну полосу — пишет один маляр здесь
   K = нач.K;
   const бр = []; for (let w = 0; w < K; w++) бр.push(маляр(w));
+  // смена 115: планировщик — свой поток (опыты смотрят на холст запросом «взгляд» — им по-старому, здесь)
+  const пл = опыт ? null : планировщик();
+  if (пл) {
+    пл.очередь.length = 0;
+    пл.на = (d) => шлю({ type: 'think', job: m.job, stage: d.stage, probe: d.probe, try: d.try, k: d.k, N: d.N, n: d.n });
+    const u = py.globals.get('_умно_отдать')(); const b = u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength);
+    пл.в.postMessage({ cmd: 'plan', state: b }, [b]);
+  }
+  const следующий = пл ? async () => JSON.parse((await пл.взять()).step) : async () => JSON.parse(К.умно_шаг());
   let всего = нач['всего'], был = 0;
   const счёт = () => бр.reduce((s, м) => s + м.n, 0);
   for (const м of бр) {
@@ -213,7 +257,7 @@ async function писать_умно(m, K) {
       else if (performance.now() - был > 500) { был = performance.now(); шлю({ type: 'prog', job: m.job, n: счёт(), total: Math.max(всего, счёт()) }); }
     };
   }
-  let шаг = JSON.parse(К.умно_шаг());
+  let шаг = await следующий();
   await Promise.all(бр.map(м => м.готов));
   const полосы = нач['полосы'], окна = нач['окна'], весь = [0, 0, нач.шапка.W, нач.шапка.H];
   // каналы: соседи (поля у границ полос, малые швы) и каждый с маляром 0 (большие швы, пачка «один»)
@@ -229,10 +273,11 @@ async function писать_умно(m, K) {
     if (шаг['запрос'] && шаг['обмен']) await пустить(шаг['обмен'], null, false);
     if (шаг['запрос'] === 'просветы') {
       const отв = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'gaps', zones: шаг['зоны'][w], args: шаг['просветы'] })));
-      отв.forEach((d, w) => К.умно_ответ(w, d.json));
+      if (пл) пл.в.postMessage({ cmd: 'answer', parts: отв.map(d => d.json) });
+      else отв.forEach((d, w) => К.умно_ответ(w, d.json));
     } else if (шаг['запрос'] === 'взгляд') {            // поиски: опыт смотрит на настоящий холст — полосы без света
-      const пл = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'flat', rect: полосы[w] })));
-      пл.forEach((d, w) => py.globals.get('_умно_взгляд')(w, new Uint8Array(d.buf)));
+      const пл_ = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'flat', rect: полосы[w] })));
+      пл_.forEach((d, w) => py.globals.get('_умно_взгляд')(w, new Uint8Array(d.buf)));
     } else if (шаг['запрос'] === 'стадия') {
       const виды = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'view', rect: полосы[w], surface: 'полуматовое' })));
       виды.forEach((d, w) => py.globals.get('_умно_вид')(w, new Uint8Array(d.lit), new Uint8Array(d.flat)));
@@ -241,7 +286,11 @@ async function писать_умно(m, K) {
       шлю({ type: 'stagepng', job: m.job, name: шаг['стадия'], index: шаг['номер'], png: a, flat: b }, [a, b]);
     }
     if (шаг['конец']) break;
-    шаг = JSON.parse(К.умно_шаг());
+    шаг = await следующий();
+  }
+  if (пл) {                                              // план со сведениями стадий — назад, для итога
+    const д = await пл.взять(); if (д.type !== 'end') throw new Error('планировщик: нет конца плана');
+    py.globals.get('_умно_вернули')(new Uint8Array(д.state)); пл.на = null;
   }
   let вышло = 0;
   const св = await Promise.all(бр.map(м => м.спросить({ cmd: 'info' })));
@@ -325,9 +374,10 @@ self.onmessage = async (ev) => {
       if (K > 1) {
         try { отв = await писать_умно(m, K); }
         catch (e) {
-          if (!/маляр/.test(String(e && e.message))) throw e;
+          if (!/маляр|планировщик/.test(String(e && e.message))) throw e;
           шлю({ type: 'note', job: m.job, message: String(e && e.message || e) });
           for (const м of маляры) if (м) м.в.terminate(); маляры.length = 0; py.globals.get('К').умно_бросить();
+          if (план_) { план_.в.terminate(); план_ = null; }      // смена 115: планировщик тоже заново
         }
       }
       const [итог, png, плоско] = отв || py.globals.get('_умно_писать')(m.smart.budget, m.seed, m.every || 10, m.smart.passport || '', m.smart.stop || '', m.smart.opyt ? JSON.stringify(m.smart.opyt) : '');
