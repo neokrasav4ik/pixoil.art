@@ -96,7 +96,7 @@ def _след(P, Wк, H, W, ш=1.0, концы=0.5):
         P = P.copy(); сж = (0.5 * ш - концы) * Wк
         for i, j in ((0, 1), (-1, -2)):
             v = P[j] - P[i]; l = float(np.hypot(*v)); P[i] = P[i] + v / max(l, 1e-9) * min(сж, 0.45 * l)
- x0 = max(0, int(P[:, 0].min() - r - 1)); x1 = min(W, int(P[:, 0].max() + r + 2)); y0 = max(0, int(P[:, 1].min() - r - 1)); y1 = min(H, int(P[:, 1].max() + r + 2))
+    x0 = max(0, int(P[:, 0].min() - r - 1)); x1 = min(W, int(P[:, 0].max() + r + 2)); y0 = max(0, int(P[:, 1].min() - r - 1)); y1 = min(H, int(P[:, 1].max() + r + 2))
     if x1 <= x0 or y1 <= y0: return y0, x0, np.zeros((0, 0), bool)
     yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32); д = np.full(yy.shape, 1e9, np.float32)
     for i in range(max(1, len(P) - 1)):
