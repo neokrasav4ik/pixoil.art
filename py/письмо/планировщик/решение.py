@@ -155,10 +155,11 @@ def _обобщить_lab(I, s, край=0.04, кругов=2, акцент=0.0,
             # осталось больше всего: линия вдоль себя не гаснет (только поперёк, и вчетверо слабее пятна), рябь гасит себя в любую
             # сторону, крошка короче окна гаснет во столько раз, во сколько она короче. Мера та же — «что после размытия ещё видно глазом»
             R = np.stack([ndi.gaussian_filter(I[..., c] - J[..., c], окно / 8.0, mode='nearest') for c in range(3)], -1); r = окно // 2; gл = np.zeros(I.shape[:2])      # поперёк линии — размытие в четверть масштаба: волосяная трещина слабее ветки
-            for j in range(8):
-                θ = math.pi * j / 8.0; ядро = np.zeros((окно, окно)); tt = np.arange(-r, r + 1)
-                ядро[np.clip(np.rint(r + tt * math.sin(θ)).astype(int), 0, окно - 1), np.clip(np.rint(r + tt * math.cos(θ)).astype(int), 0, окно - 1)] = 1.0; ядро /= ядро.sum()
-                gл = np.maximum(gл, np.sqrt(sum(ndi.correlate(R[..., c], ядро, mode='nearest') ** 2 for c in range(3))))
+            Rп = np.pad(R, ((r, r), (r, r), (0, 0)), mode='edge'); h_, w_ = R.shape[:2]
+            for j in range(8):          # среднее вдоль отрезка — суммой сдвигов (свёртка ядром окно × окно вдесятеро дольше)
+                θ = math.pi * j / 8.0; сдв = sorted({(int(round(k * math.sin(θ))), int(round(k * math.cos(θ)))) for k in range(-r, r + 1)}); A = np.zeros_like(R)
+                for dy, dx in сдв: A += Rп[r + dy:r + dy + h_, r + dx:r + dx + w_]
+                gл = np.maximum(gл, np.sqrt(((A / len(сдв)) ** 2).sum(-1)))
             g = np.maximum(g, gл)
         a = (g ** 4 / (g ** 4 + float(акцент) ** 4))[..., None]; J = J + a * (I - J); сохр = np.maximum(сохр, a[..., 0])
     return J, сохр
@@ -209,6 +210,7 @@ def обобщить(цвет_лин, об, бюджет=None):
     from scipy import ndimage as ndi
     ш = max(2, int(round(s / 6.0))); мал = _блоки(цвет_лин, ш); h, w = мал.shape[:2]; I = оклаб(мал.reshape(-1, 3)).reshape(h, w, 3)
     J, сохр = _обобщить_lab(I, s / ш, float(об.get('край', 0.04)), int(об.get('кругов', 2)), float(об.get('акцент', 0.0)) * (1.0 + мера), bool(об.get('линии', True)))
+    мелкое = float(((I - J) ** 2).sum(-1).mean()); крупное = float(((J - J.reshape(-1, 3).mean(0)) ** 2).sum(-1).mean()); св['убрано'] = round(мелкое / max(1e-9, мелкое + крупное), 4)      # какая доля рисунка фото ушла (у каждого фото своя: у листвы много, у портрета на ровном фоне почти ничего)
     D = (J - I).astype(np.float32); вых = np.empty_like(цвет_лин)          # натура холста = своя точка + сдвиг больших форм; под-клеточная резкость остаётся там, где край сохранён
     def вверх(a):
         z = ndi.zoom(a, (H / h, W / w), order=1, mode='nearest', grid_mode=True); out = np.empty((H, W), np.float32); hh, ww = min(H, z.shape[0]), min(W, z.shape[1])
@@ -622,7 +624,8 @@ def слова(с, язык='ru'):
         ч.append((f"палитра{' «' + п['имя'] + '»' if готовая else ''}: {имена} и белила с чёрной") if ru else f"{готовая + ' ' if готовая else ''}palette: {имена}, plus white and black")
     об = с.get('обобщение')
     if об and об.get('сам'):              # Ф3: что решил о мелочи сам — по кисти (смена 114): что мельче хода, того кистью не взять
-        if об.get('масштаб_px', 0) > 0: ч.append('мелочь мельче кисти убрана' if ru else 'detail finer than the brush left out')
+        if об.get('масштаб_px', 0) > 0 and об.get('убрано', 0) >= 0.01: ч.append(f"мелочь мельче кисти убрана ({round(100 * об['убрано'])} % рисунка)" if ru else f"detail finer than the brush left out ({round(100 * об['убрано'])}% of the pattern)")
+        elif об.get('масштаб_px', 0) > 0: ч.append('подробно: мелочи мельче кисти на фото почти нет' if ru else 'detailed: almost nothing in the photo is finer than the brush')
         else: ч.append('подробно: кисть берёт мелочь' if ru else 'detailed: the brush can take the small detail')
     elif об and об['мера'] > 0.02:
         сл = ('слегка обобщено', 'обобщено', 'большими массами') if ru else ('slightly simplified', 'simplified', 'big masses only')
