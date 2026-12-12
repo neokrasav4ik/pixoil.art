@@ -102,17 +102,33 @@ def _свет_сзади(lab, обл, hw, небо, вода, п):
     h, w = hw; L = lab[:, 0].reshape(h, w); o = np.asarray(обл).reshape(h, w)
     S = np.isin(o, list(небо)); N = ~S & ~np.isin(o, list(вода))
     if S.mean() < 0.02 or N.mean() < 0.05: return False, dict(небо=round(float(S.mean()), 3))
-    d = max(2, int(round(float(п.get('контражур_кромка', 0.025)) * max(h, w)))); dN = ndi.distance_transform_edt(~N)
+    d = max(2, int(round(float(п.get('контражур_кромка', 0.025)) * max(h, w)))); dN, (iy, ix) = ndi.distance_transform_edt(~N, return_indices=True)
     Sk = S & (dN <= d); Sd = S & (dN > 3 * d)
     if not Sd.any(): Sd = S & (dN > d)
     if not Sk.any() or not Sd.any(): return False, dict(небо=round(float(S.mean()), 3))
     Lsk = float(np.median(L[Sk])); Lsd = float(np.median(L[Sd]))
-    ид, обр = np.unique(o[N], return_inverse=True); пл = np.bincount(обр); LN = L[N]
+    # смена 110 (№124, f2 — пальмы против заката): небо в просветах листвы карта относит к дереву, и «самый свет предмета»
+    # выходил светом неба (R 0,273 вместо 0,15). Точка предмета, окрашенная как небо за ней (цвет неба, разнесённый на
+    # предметы размытием), — просвет, а не свет предмета: в счёт не идёт
+    σ = 3.0 * d; вес = ndi.gaussian_filter(S.astype(np.float64), σ); l3 = lab.reshape(h, w, 3)
+    за = np.stack([ndi.gaussian_filter(l3[..., c] * S, σ) for c in range(3)], -1) / np.maximum(вес, 1e-6)[..., None]
+    Nп = N & ~((вес > 0.02) & (np.sqrt(((l3 - за) ** 2).sum(-1)) < float(п.get('контражур_просвет', 0.06))))
+    ид, обр = np.unique(o[Nп], return_inverse=True); пл = np.bincount(обр); LN = L[Nп]
     свет = np.array([np.percentile(LN[обр == k], 85) for k in range(len(ид))]); м = пл >= 20
     if not м.any(): return False, dict(небо=round(float(S.mean()), 3))
     Lп = float((пл[м] * свет[м]).sum() / пл[м].sum()); R = (Lп / max(Lsk, 1e-3)) ** 3; B = Lsk - Lsd
-    да = bool(R <= float(п.get('контражур_R_до', 0.26)) and B >= float(п.get('контражур_сияние_от', 0.022)))
-    return да, dict(небо=round(float(S.mean()), 3), R=round(R, 3), сияние=round(B, 3))
+    # смена 110 (№124): свет позади виден двояко. Либо небо светится у кромки предметов (B, как раньше). Либо силуэты висят
+    # сверху и сами закрывают сияние (кроны по верху кадра: небо у их кромки — тёмное верхнее, светлое — у горизонта между
+    # стволами): тогда свет позади выдают сами тени — на фото они УЖЕ одна масса (разброс светлоты теней земли σ мал: своего
+    # света на предметах нет вовсе), а небо у подножия силуэтов (кромка без той, где предмет сверху) не темнее остального
+    # неба (иначе это сумерки под светлыми облаками, e2: свет сверху, а не сзади)
+    yy = np.arange(h)[:, None] * np.ones((1, w)); Sн = Sk & (iy >= yy - 0.5 * np.abs(ix - np.arange(w)[None]))
+    Bн = float(np.median(L[Sн]) - np.median(L[S])) if Sн.sum() > 10 else -1.0
+    зем = L[Nп]; тн = зем[зем < _отсу(зем)] if len(зем) > 50 else зем; σт = float(тн.std()) if len(тн) else 1.0
+    сияет = B >= float(п.get('контражур_сияние_от', 0.022))
+    силуэт = σт <= float(п.get('контражур_тени_σ_до', 0.05)) and Bн >= float(п.get('контражур_подножие_от', -0.03))
+    да = bool(R <= float(п.get('контражур_R_до', 0.26)) and (сияет or силуэт))
+    return да, dict(небо=round(float(S.mean()), 3), R=round(R, 3), сияние=round(B, 3), тени_σ=round(σт, 3), у_подножия=round(Bн, 3))
 
 
 def решить(цвет_лин, п, области=None, виды=None, бюджет=None):
