@@ -43,6 +43,7 @@ def _ряды(я, стадия, ур, W, растр, закрыто, rng, лим
             растр = np.repeat(np.repeat(K2, ш, 0), ш, 1)[: я.H, : я.W]
             if растр.shape != (я.H, я.W): растр = np.pad(растр, ((0, я.H - растр.shape[0]), (0, я.W - растр.shape[1])), mode='edge')
             растр = растр.astype(np.int32); инфо = я.единицы.get('крупные', {}); по_кр = True
+    if я.ф6 is not None: растр = np.where(я.ф6, 0, растр)          # Ф6 (смена 120): ряды рвутся на открытом грунте
     ids = [int(i) for i in np.unique(растр) if i > 0]
     пл = np.bincount(растр[::ш, ::ш].ravel(), minlength=max(ids) + 1 if ids else 1) * ш * ш
     ids = [i for i in ids if пл[i] >= ря['мин_площадь'] * W * W]                       # мелкую область закроют соседи и массы
