@@ -48,3 +48,31 @@ def открытый_грунт(натура_лин, грунт_лин, гр, W)
     if not М.any(): return None, dict(допуск=доп, доля=0.0)
     Мп = np.repeat(np.repeat(М, ш, 0), ш, 1)[:H, :Wх]
     return np.ascontiguousarray(Мп), dict(допуск=доп, доля=round(доля, 4))
+
+
+_ВИДЫ = {'фон': ('фона', 'background'), 'фигура': ('фигуры', 'figure'), 'предмет': ('предметов', 'objects'), 'небо': ('неба', 'sky'),
+         'вода': ('воды', 'water'), 'зелень': ('зелени', 'greenery'), 'земля': ('земли', 'ground'), 'постройка': ('построек', 'buildings')}
+
+
+def слова(маска, фото_лин, Y_пределы, растр_обл, виды):
+    """Ф6, правило 1 (правка 3 приёмки 123): решение художника словами — сколько грунта оставлено и где (по тону места
+    и по тому, что там изображено). маска — открытый грунт или None. → (ru, en, сведения для шапки)."""
+    if маска is None or not маска.any():
+        return ('грунт закрыт весь: мест, где он дал бы тон не хуже краски, нет', 'ground fully covered: no place where it would do as well as paint', dict(доля=0.0))
+    q = 4; М = маска[::q, ::q]; доля = float(маска.mean())
+    Y = фото_лин[::q, ::q][: М.shape[0], : М.shape[1]] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    lo, hi = Y_пределы; t = np.clip((Y[М] - lo) / max(1e-6, hi - lo), 0, 1)
+    тона = [('в тенях', 'in shadows', float((t < 1 / 3).mean())), ('в полутонах', 'in half-tones', float(((t >= 1 / 3) & (t <= 2 / 3)).mean())), ('в свету', 'in lights', float((t > 2 / 3).mean()))]
+    тона = sorted([x for x in тона if x[2] >= 0.25], key=lambda x: -x[2]) or [max(тона, key=lambda x: x[2])]
+    где_ru, где_en = [], []
+    if растр_обл is not None and виды:
+        о = np.asarray(растр_обл)[::q, ::q][: М.shape[0], : М.shape[1]][М]; сч = {}
+        for ид, n in zip(*np.unique(о, return_counts=True)):
+            в = виды.get(int(ид))
+            if в in _ВИДЫ: сч[в] = сч.get(в, 0) + int(n)
+        for в, n in sorted(сч.items(), key=lambda kv: -kv[1])[:2]:
+            if n >= 0.2 * М.sum(): где_ru.append(_ВИДЫ[в][0]); где_en.append(_ВИДЫ[в][1])
+    п = max(1, int(round(100 * доля))) if доля >= 0.005 else None; пр = f'{п} %' if п else 'меньше 1 %'
+    ru = f'грунт открыт на {пр} холста — ' + ' и '.join(x[0] for x in тона) + (' ' + ' и '.join(где_ru) if где_ru else '') + ', где его тон и цвет не хуже краски'
+    en = f'ground left bare on {пр.replace("меньше", "under")} of the canvas — ' + ' and '.join(x[1] for x in тона) + (' of ' + ' and '.join(где_en) if где_en else '') + ', where its tone and colour do as well as paint'
+    return ru, en, dict(доля=round(доля, 4), тона=[x[0] for x in тона], где=где_ru)
