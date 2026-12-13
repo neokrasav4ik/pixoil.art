@@ -1,7 +1,7 @@
 // pixoil.art — «умный художник» на странице: анализ картинки и слои карты (шаг 2), стиль карточками, рецепт и ручки по
 // стадиям, лента стадий (шаги 3а–4). Старое письмо — app.js; тексты — texts.js; сборка стиля «общее + отличия» — recipe.js.
 // Что нужно от страницы (состояние, статус, показ картины), app.js отдаёт через подключить() — без обратного импорта.
-import { собрать } from './recipe.js?v=66';
+import { собрать } from './recipe.js?v=68';
 const $ = (id) => document.getElementById(id);
 let V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView;
 export function подключить(о) { ({ V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView } = о); }
@@ -228,9 +228,9 @@ function spMoved() { let n = 0; for (const w in sp.knobs) for (const k in sp.kno
 function spKnobs() {
   const box = $('spKnobs'); box.innerHTML = ''; if (!sp.recipe || !sp.table) return;
   const T = sp.table['ручки'];
-  for (const where of ['картина', 'грунт', ...spStages0()]) {      // «картина» — решение картины (шаг 6б): тон, свет, палитра
+  for (const where of ['картина', 'грунт', ...spStages0(), 'подпись']) {      // «картина» — решение картины (шаг 6б): тон, свет, палитра
     const ks = Object.keys(T).filter(k => (T[k]['стадии'] || []).includes(where) && (T[k]['сайт'] === true || (Array.isArray(T[k]['сайт']) && T[k]['сайт'].includes(where)))); if (!ks.length) continue;      // ручка на сайте — только прошедшая лист пяти положений
-    const d = document.createElement('details'); d.className = 'expstage'; d.open = where !== 'грунт';
+    const d = document.createElement('details'); d.className = 'expstage'; d.open = where !== 'грунт' && where !== 'подпись';
     const sm = document.createElement('summary'); sm.textContent = spName(where === 'картина' ? 'решение картины' : where); d.appendChild(sm);
     if (where === 'картина') { const p = document.createElement('p'); p.className = 'small spdec'; p.id = 'spDecision'; d.appendChild(p); }
     for (const k of ks) {
@@ -250,6 +250,9 @@ function spKnobs() {
           row.appendChild(b);
         });
         mark(); c.appendChild(row);
+      } else if (o['вид'] === 'текст') {      // Ф9 (смена 119): текст подписи
+        const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = o['букв_до'] || 24; inp.value = spKnobVal(where, k) || ''; inp.placeholder = ru ? 'Д.К. 2026' : 'J.D. 2026';
+        inp.addEventListener('change', () => { (sp.knobs[where] = sp.knobs[where] || {})[k] = inp.value; spKnobMark(c); spChanged(); }); c.appendChild(inp);
       } else if (o['вид'] === 'выбор') {
         const sel = document.createElement('select'); Object.keys(o['значения']).forEach((v, i) => { const q = document.createElement('option'); q.value = v; q.textContent = words[i] || v; sel.appendChild(q); });
         sel.value = spKnobVal(where, k); sel.addEventListener('change', () => { (sp.knobs[where] = sp.knobs[where] || {})[k] = sel.value; spKnobMark(c); spChanged(); }); c.appendChild(sel);
