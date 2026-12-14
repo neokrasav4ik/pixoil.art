@@ -98,8 +98,8 @@ from .подсказки_вывод import вывод as _вывод_подск�
 from . import масштаб as мм_
 from .цвет_журнала import _цвет
 from .повтор_строки import (
-    ПОЛЯ_ХОЛСТА, ПОЛЯ_НАМЕРЕНИЯ, ПОЛЯ_МАЗКА, ПОЛЯ_СУШКИ, ПОЛЯ_СЛОЁВ, ПОЛЯ_ЛЕНТЫ, ПОЛЯ_КИСТИ, ПОЛЯ_ПАЛИТРЫ,
-    ПОЛЯ_ЗАГРУЗКИ, НЕ_С_ЯДРОМ, СВОБОДНЫЕ, _кисть, ПОЛЯ_УГЛОВ, _профиль_угла, _ход_точек, углы_вдоль, НЕ_С_ТОЧКАМИ,
+    ПОЛЯ_ХОЛСТА, ПОЛЯ_НАМЕРЕНИЯ, ПОЛЯ_МАЗКА, ПОЛЯ_СУШКИ, ПОЛЯ_НАКЛОНА, ПОЛЯ_СЛОЁВ, ПОЛЯ_ЛЕНТЫ, ПОЛЯ_КИСТИ, ПОЛЯ_ПАЛИТРЫ,
+    ПОЛЯ_ЗАГРУЗКИ, ПОЛЯ_ПОЛИВА, НЕ_С_ЯДРОМ, СВОБОДНЫЕ, _кисть, ПОЛЯ_УГЛОВ, _профиль_угла, _ход_точек, углы_вдоль, НЕ_С_ТОЧКАМИ,
     _ход_ломаной, точки_журнала, _мм_повтора, _дело_кисти, _загрузка_журнала, _кисть_журнала, _проверить_поля,
     _сид_строки, отобрать)
 
@@ -128,10 +128,10 @@ def _ключи():
     п = argparse.ArgumentParser(prog='python -m кисть.повтор', description='Повтор журнала мазков движком «Кисть».')
     п.add_argument('журнал', help='файл .jsonl, «-» — стандартный ввод')
     п.add_argument('--out', default=None, help='готовая картинка PNG 16 бит (нужна, кроме --list)')
-    п.add_argument('--stage', default=None, help='только мазки этапа ("stage"; без своего поля — от пометки "mark" выше)')
-    п.add_argument('--object', dest='объект', default=None, help='только мазки объекта ("object")')
+    п.add_argument('--stage', default=None, help='только мазки (и поливы, капли) этапа ("stage"; без своего поля — от пометки "mark" выше)')
+    п.add_argument('--object', dest='объект', default=None, help='только мазки (и поливы, капли) объекта ("object")')
     п.add_argument('--list', dest='список', action='store_true',
-                   help='не класть, а напечатать отобранные строки (мазки, снятия, пометки, заметки) с номерами')
+                   help='не класть, а напечатать отобранные строки (мазки, снятия, пометки, заметки, поливы, капли, наклоны) с номерами')
     п.add_argument('--width', type=int, default=4800)
     п.add_argument('--height', type=int, default=3000)
     п.add_argument('--ground', type=int, nargs=3, default=(150, 141, 126), metavar=('R', 'G', 'B'))
@@ -180,7 +180,9 @@ def main(argv=None):
             if 'core' in з or 'points' in з:
                 з = {к: v for к, v in з.items() if к not in ('core', 'points')} | {'точек': len(з.get('core', з.get('points')))}
             print(номер, json.dumps(з, ensure_ascii=False))
-        print(f'{sum(1 for _, з in отобрано if any(к in з for к in ("ctrl", "points", "core")))} мазков', file=sys.stderr)
+        поливов = sum(1 for _, з in отобрано if ('pour' in з or 'drop' in з) and not any(к in з for к in ("ctrl", "points", "core")))
+        print(f'{sum(1 for _, з in отобрано if any(к in з for к in ("ctrl", "points", "core")))} мазков'
+              + (f', поливов и капель — {поливов}' if поливов else ''), file=sys.stderr)
         return 0
     if а.out is None:
         п.error('нужен --out (или --list — напечатать строки)')
@@ -243,7 +245,8 @@ def main(argv=None):
             х.png_слоя(os.path.join(а.layers, f'слой_{имя}.png'), имя)
         х.png_толщины(os.path.join(а.layers, 'толщина.png'))
         х.png_света(os.path.join(а.layers, 'свет.png'), сила=а.light, тень=а.shadow)
-    print(f'{n} мазков за {dt:.1f} с ({n / max(dt, 1e-9):.0f} в секунду) -> {а.out}', file=sys.stderr)
+    поливов = состояние.get('поливов', 0)     # Г-4: полив и капля — не мазки, считаются отдельно
+    print(f'{n} мазков' + (f' (и поливов, капель — {поливов})' if поливов else '') + f' за {dt:.1f} с ({n / max(dt, 1e-9):.0f} в секунду) -> {а.out}', file=sys.stderr)
     строка = _строка_черновика(а.scale, х.px_на_мм)
     if строка:
         print(строка, file=sys.stderr)
