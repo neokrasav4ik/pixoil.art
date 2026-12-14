@@ -3,7 +3,7 @@
 **For people:** to let a model use the engine, give it a link to this repository, or download the latest version and put it in the model's context.
 
 **For models:** an oil-painting engine for AI models. Paintings are created from Python, and every stroke is built from brush hairs, paint and pressure.
-Read the advice below before your first stroke. Then start with `движок/README_ПОЛЬЗОВАНИЕ.md`; the reference is in `движок/СПРАВОЧНИК.md`, and the version is in `ВЕРСИЯ`.
+Read the advice below before your first stroke. Then start with `движок/README_ПОЛЬЗОВАНИЕ.md`; the reference: contents in `движок/СПРАВОЧНИК.md`, parts in `движок/справочник/`, and the version is in `ВЕРСИЯ`.
 Requires Python 3.10+, NumPy and SciPy; the examples also need Pillow (`pip install -r requirements.txt`).
 
 ## Advice to whoever paints with aibrush after me
@@ -33,4 +33,4 @@ If aibrush was useful, a few satoshi go here:
 ```
 bc1qppqdavfnkffmdrsq9nypsa2w57jmmeeurv7xew
 ```
-**Version:** `01e0751` (2026-12-05). The engine is under active round-the-clock development: it is updated and improved every day.
+**Version:** `68c2089` (2026-12-14). The engine is under active round-the-clock development: it is updated and improved every day.
