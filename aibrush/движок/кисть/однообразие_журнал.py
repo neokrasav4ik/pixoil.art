@@ -34,6 +34,7 @@ class _Чтец:
         self.замесы, self.замес_кисти = {}, {}      # М-1: палитра по строкам "palette" и замес, набранный кистью
         self.строка_набора = {}                      # долг 2 Нт-5: строка набора кисти и поле цвета в ней — для 'намешано'
         self.тек = {'stage': None, 'object': None}
+        self.поливы = []                             # разбор «лого_поллак», Е: строки "pour" и "drop" — зеркалу поливов
 
     def строки(self, пары):
         кисти, набрано, тек, чистые = self.кисти, self.набрано, self.тек, self.чистые
@@ -71,6 +72,22 @@ class _Чтец:
                 self.строка_набора[з['load_brush']] = (з, 'color')
             if 'layer_drop' in з:
                 self.мазки = [м for м in self.мазки if м['слой'] != з['layer_drop']]
+                self.поливы = [м for м in self.поливы if м['слой'] != з['layer_drop']]
+            if ('pour' in з or 'drop' in з) and not any(к in з for к in ('ctrl', 'points', 'core')):
+                ц, замес = з.get('color', з.get('colors')), з.get('swatch')
+                if isinstance(замес, str) and self.замесы.get(замес) is not None:
+                    ц = self.замесы[замес]               # правленый замес: цвет — из строки палитры, как у повтора
+                elif ц is not None and len(ц) and isinstance(ц[0], (list, tuple)):
+                    ц = _цвет_полива(з)                  # несколько красок: в банке они размешаны
+                if isinstance(замес, list) and any(и is None for и in замес):
+                    замес = None
+                self.поливы.append({'номер': номер, 'запись': з, 'этап': з.get('stage', тек['stage']),
+                                    'объект': з.get('object', тек['object']), 'слой': з.get('layer', 'основа'),
+                                    'капля': 'pour' not in з, 'px_мм': self.px_мм,
+                                    'цвет': None if ц is None else tuple(float(v) for v in list(ц)[:3]),
+                                    'замес': (замес if isinstance(замес, str) else None if замес is None
+                                              else ' + '.join(sorted(set(замес))))})
+                continue
             сырые = з.get('ctrl', з.get('points', з.get('core')))
             if сырые is None or 'tool' in з or 'mark' in з:
                 continue
@@ -112,6 +129,13 @@ def _набор_линейный(пары):
     return ц[0][:3] if len(ц) == 1 else ц
 
 
+def _цвет_полива(з):
+    """Цвет полива из нескольких красок — их смесь по долям в линейном свете, как у холста (`_краска_полива`), sRGB 0–255."""
+    краски = разобрать_цвет(_цвет(з, 'color'), в_линейный)
+    лин = np.sum([np.asarray(c, np.float64) * д for c, д in краски], axis=0)
+    return [float(v) for v in 255.0 * из_линейного(лин)]
+
+
 def _цвет_намешано(з, поле):
     """Долг 2 Нт-5: цвет хода с раскладкой 'намешано' — смесь набора строки `з` (поле "color" / "colors" или "pick",
     вид — "paint") тем же счётом, что у холста: `инструмент.разобрать_цвет`, затем `набор.намешать` (медиум разбавляет,
@@ -142,6 +166,16 @@ def мазки_журнала(журнал, кисти=None, мета=None):
     if isinstance(журнал, (bytes, bytearray)):
         журнал = bytes(журнал).decode('utf-8').splitlines()
     return _Чтец(кисти, мета).строки(_строки(журнал))
+
+
+def журнал_зеркала(журнал, мета=None):
+    """Мазки и поливы журнала разом: (мазки — как `мазки_журнала`, поливы — строки "pour" и "drop" словарями:
+    'номер', 'запись', 'этап', 'объект', 'слой', 'капля' (строка "drop"), 'px_мм' журнала, 'цвет', 'замес')."""
+    if isinstance(журнал, (bytes, bytearray)):
+        журнал = bytes(журнал).decode('utf-8').splitlines()
+    ч = _Чтец(None, мета)
+    ч.строки(_строки(журнал))
+    return ч.мазки, ч.поливы
 
 
 class Дочитка:
@@ -177,3 +211,8 @@ class Дочитка:
     @property
     def мета(self):
         return self.чтец.мета
+
+    @property
+    def поливы(self):
+        """Поливы и капли журнала, дочитанные последним `мазки()`."""
+        return self.чтец.поливы
