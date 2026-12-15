@@ -349,6 +349,14 @@ self.onmessage = async (ev) => {
     } catch (e) { шлю({ type: 'suggested', imageId: m.imageId, items: [], message: String(e && e.message || e).slice(0, 300) }); }
     return;
   }
+  if (m.cmd === 'ground') {                                      // смена 144: где в месте «оставить грунт» он и правда годится — показать на фото до письма
+    try {
+      await готов;
+      if (m.map) { py.globals.get('_умно_карта')(new Uint8Array(m.map.npz), new Uint8Array(m.map.json)); карта_ид = m.mapId; }
+      шлю({ type: 'ground', imageId: m.imageId, key: m.key, items: JSON.parse(py.globals.get('К').умно_грунт(m.budget, m.passport)) });
+    } catch (e) { шлю({ type: 'ground', imageId: m.imageId, key: m.key, items: null, message: String(e && e.message || e).slice(0, 300) }); }
+    return;
+  }
   if (m.cmd !== 'run') return;
   try {
     await готов;

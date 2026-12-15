@@ -2,11 +2,11 @@
 // стадиям, лента стадий (шаги 3а–4). Старое письмо — app.js; тексты — texts.js; сборка стиля «общее + отличия» — recipe.js.
 // Что нужно от страницы (состояние, статус, показ картины), app.js отдаёт через подключить() — без обратного импорта.
 import { собрать } from './recipe.js?v=74';
-import { подключитьУчастки, участкиПисьму, участкиИзФайла, участкиФото, участкиЯзык, участкиОбновить, новоеФото, предложено, показать as участкиПоказать } from './areas.js?v=74';
+import { подключитьУчастки, участкиПисьму, участкиИзФайла, участкиФото, участкиЯзык, участкиОбновить, новоеФото, предложено, грунтОтвет, показать as участкиПоказать } from './areas.js?v=74';
 const $ = (id) => document.getElementById(id);
 let V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView;
 export function подключить(о) { ({ V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView } = о);
-  подключитьУчастки({ V, L, язык, sp, st, изменилось: spChanged, предложить: spSuggest, закрытьСлои: () => spShow('off') }); }
+  подключитьУчастки({ V, L, язык, sp, st, изменилось: spChanged, предложить: spSuggest, ключГрунта: () => spBudget() + spPassportGround(), спроситьГрунт: spGround, закрытьСлои: () => spShow('off') }); }
 
 // ---------- «Умный художник (эксперимент)», шаг 2: анализ картинки и просмотр карт ----------
 // Галочка по умолчанию выключена: без неё не создаётся поток анализа и не запрашивается ни один файл сетей.
@@ -136,7 +136,7 @@ $('spSave').addEventListener('click', () => {
 });
 spBox.addEventListener('change', () => { if (spBox.checked) { sp.on = true; spControls(); spStart(); } else spOff(); if (hasPainting()) { markStale(); say('s_stale'); } });
 for (const id of ['spBudget', 'spStop']) $(id).addEventListener('change', spChanged);
-function spChanged() { spChipsMark(); if (st.busy) st.pending = true; else if (hasPainting()) { markStale(); say('s_stale'); } }
+function spChanged() { участкиОбновить(); spChipsMark(); if (st.busy) st.pending = true; else if (hasPainting()) { markStale(); say('s_stale'); } }
 // шаг 3б: снимки холста на границах стадий можно скачать («после подмалёвка», «после масс», …); последний снимок — сама картина
 // шаг 4: лента стадий под холстом — миниатюра каждой стадии; щелчок показывает картину на этой стадии, «скачать» — её PNG
 function spStages(going) {
@@ -167,6 +167,15 @@ function spSuggest() {
   if (sp.sentMapTo !== st.worker || sp.sentMapId !== sp.mapId) { m.map = { npz: sp.map.npz.slice(0), json: sp.map.json.slice(0) }; sp.sentMapTo = st.worker; sp.sentMapId = sp.mapId; }
   st.worker.postMessage(m);
 }
+// смена 144: место «оставить грунт» — где грунт годится, до письма
+function spPassportGround() { const уч = (участкиПисьму() || []).filter(q => q['приём'] !== 'край' && q['приём'] !== 'фактура' && q['приём'] !== 'ход').map(q => q['приём'] === 'грунт' ? { ...q, 'значение': 1 } : q); return JSON.stringify({ 'рецепт': sp.recipe, 'ручки': sp.knobs, 'участки': уч }); }
+function spGround(key) {
+  if (!spSmart() || st.busy || !sp.recipe || st.sentImageTo !== st.worker) return false;
+  const m = { cmd: 'ground', imageId: st.imageId, mapId: sp.mapId, key, budget: spBudget(), passport: spPassportGround() };
+  if (sp.sentMapTo !== st.worker || sp.sentMapId !== sp.mapId) { m.map = { npz: sp.map.npz.slice(0), json: sp.map.json.slice(0) }; sp.sentMapTo = st.worker; sp.sentMapId = sp.mapId; }
+  st.worker.postMessage(m); return true;
+}
+function spGroundFit(m) { if (m.imageId === st.imageId) грунтОтвет(m.key, m.items); }
 function spSuggested(m) { if (m.imageId === st.imageId) предложено(m.items || [], m.message); }
 function spNewImage() { новоеФото(); участкиФото($('src').src); spDecision(null); if (sp.on) { spKill(); sp.state = 'off'; sp.forImage = -1; sp.info = null; sp.layers = {}; spShow('off'); spMapVis(false); spStart(); } }
 // перед письмом поток анализа отпускается: память сетей и его Python свободны, слои и карта остаются у страницы
@@ -380,4 +389,4 @@ function opAfter(i) { $('opOut').textContent = i && i['опыт'] ? JSON.stringi
 $('opOn').addEventListener('change', () => { op.on = $('opOn').checked; $('opBody').hidden = !op.on; if (op.on) opLoad(); spChanged(); });
 $('opPick').addEventListener('change', () => { op.name = $('opPick').value; opDraw(); spChanged(); });
 
-export { spSuggested, spDecision, opPayload, opAfter, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck };
+export { spSuggested, spGroundFit, spDecision, opPayload, opAfter, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck };

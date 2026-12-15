@@ -10,10 +10,10 @@ const ПРИЁМЫ = {
   'край': [[-1, 'мягкий', 'soft'], [-0.5, 'помягче', 'softer'], [0, 'как у художника', 'artist’s own'], [0.5, 'порезче', 'crisper'], [1, 'резкий', 'crisp']],
   'фактура': [[-1, 'гладко', 'smooth'], [-0.5, 'поглаже', 'smoother'], [0, 'как у художника', 'artist’s own'], [0.5, 'погуще', 'thicker'], [1, 'пастозно', 'impasto']],
   'ход': [[null, 'по форме', 'along the form'], [0, 'лёжа', 'level'], [-45, 'вверх вправо', 'rising'], [90, 'стоя', 'upright'], [45, 'вниз вправо', 'falling']],
-  'грунт': [[1, 'чуть', 'a touch'], [1.5, 'немного', 'some'], [2.25, 'заметно', 'more'], [3, 'много', 'a lot'], [4, 'сколько можно', 'all it can']],
+  'грунт': [[0.2, 'чуть', 'a touch'], [0.4, 'немного', 'some'], [0.6, 'заметно', 'more'], [0.8, 'много', 'a lot'], [1, 'сколько можно', 'all it can']],
   'убрать': null,
 };
-const НАЧАТЬ = { 'край': 1, 'фактура': 1, 'ход': 0, 'грунт': 2.25 };          // что стоит, когда приём только выбран
+const НАЧАТЬ = { 'край': 1, 'фактура': 1, 'ход': 0, 'грунт': 0.6 };          // что стоит, когда приём только выбран
 let св = null;          // что даёт страница: { V, L, язык, sp, st, изменилось, предложить }
 const у = { список: [], тек: -1, вкл: false, чем: 'кисть', w: 0, h: 0, фото: null, номер: 0, ждёт: false, слова: null };
 
@@ -33,7 +33,7 @@ function вСетку(a, w, h) {          // маска другой сетки 
   const b = new Uint8Array(у.w * у.h); for (let y = 0; y < у.h; y++) for (let x = 0; x < у.w; x++) b[y * у.w + x] = a[Math.min(h - 1, Math.floor((y + 0.5) * h / у.h)) * w + Math.min(w - 1, Math.floor((x + 0.5) * w / у.w))]; return b;
 }
 const пусто = (q) => !q.a.some(v => v);
-const действует = (q) => q.приём && !пусто(q) && (q.приём === 'убрать' || (q.приём === 'ход' ? q.значение != null : q.приём === 'грунт' || q.значение !== 0));
+const действует = (q) => !q.выкл && q.приём && !пусто(q) && (q.приём === 'убрать' || (q.приём === 'ход' ? q.значение != null : q.приём === 'грунт' || q.значение !== 0));
 // письму и в файл рецепта; нет участков — null, и сообщение письму то же, что без них
 export function участкиПисьму() { const о = у.список.filter(действует).map(q => ({ 'приём': q.приём, 'значение': q.значение, w: у.w, h: у.h, 'ряд': серии(q.a) })); return о.length ? о : null; }
 export function участкиИзФайла(сп) {
@@ -44,13 +44,32 @@ export function участкиИзФайла(сп) {
   рисуй(); return true;
 }
 function добавить(a, приём = null, значение = null) { у.список.push({ id: ++у.номер, a: a || new Uint8Array(у.w * у.h), приём, значение, цвет: ЦВЕТА[(у.номер - 1) % ЦВЕТА.length] }); у.тек = у.список.length - 1; return текущий(); }
-export function новоеФото() { у.список = []; у.тек = -1; у.номер = 0; у.w = у.h = 0; у.ждёт = false; у.слова = null; показать(false); рисуй(); }
+// смена 144: «оставить грунт» — где он годится, считает художник (воркер письма) и показывает штриховкой до письма; письма не запускает
+let спрошено = '', таймер = 0;
+function проГрунт() {
+  const г = у.список.filter(q => q.приём === 'грунт' && !пусто(q)); if (!у.вкл || !г.length || ведёт) return;
+  const ключ = св.ключГрунта(); if (ключ === спрошено) return;
+  clearTimeout(таймер); таймер = setTimeout(() => {
+    if (!у.вкл || ведёт) return; const к = св.ключГрунта(); if (к === спрошено) return; спрошено = к;
+    for (const q of у.список) if (q.приём === 'грунт') q.видно = null;
+    if (!св.спроситьГрунт(к)) спрошено = ''; рисуй(); }, 500);
+}
+export function грунтОтвет(ключ, сп) {
+  if (ключ !== спрошено) return; const г = у.список.filter(q => q.приём === 'грунт' && !пусто(q));
+  г.forEach((q, i) => {
+    const о = сп && сп[i]; if (!о || о.w !== у.w || о.h !== у.h) { q.видно = { слова: null }; return; }
+    const a = new Uint8Array(о.w * о.h); let k = 0; for (let j = 0; j < о['ряд'].length; j += 2) { if (о['ряд'][j]) a.fill(о['ряд'][j], k, k + о['ряд'][j + 1]); k += о['ряд'][j + 1]; }
+    q.видно = { a, доля: о['доля'], ступени: о['ступени'], цвет: о['цвет'], слова: [о['слова'], о['слова_en']] };
+  });
+  холст(); рисуй();
+}
+export function новоеФото() { спрошено = ''; у.список = []; у.тек = -1; у.номер = 0; у.w = у.h = 0; у.ждёт = false; у.слова = null; показать(false); рисуй(); }
 export function участкиФото(url) { const i = $('areaimg'); i.onload = () => { сетка(); рисуй(); }; i.src = url; }
 
 // ---------- поле: фото, маски, кисть ----------
 export function показать(on) {
   on = !!on && !св?.st.busy && у.w > 0; у.вкл = on; document.body.classList.toggle('area-on', on);
-  if (on) { св.закрытьСлои(); if (!у.список.length) добавить(null); холст(); }
+  if (on) { св.закрытьСлои(); if (!у.список.length) добавить(null); холст(); const п = $('areawrap'), r = п.getBoundingClientRect(); if (r.top < 0 || r.top > innerHeight * 0.5) п.scrollIntoView({ block: 'start', behavior: 'smooth' }); }          // телефон: фото выше экрана
   if (св) рисуй();
 }
 function холст() {
@@ -59,7 +78,11 @@ function холст() {
   у.список.forEach((q, n) => {
     const v = parseInt(q.цвет.slice(1), 16), к = [v >> 16, (v >> 8) & 255, v & 255], тут = n === у.тек, a = q.a, w = у.w;
     for (let i = 0; i < a.length; i++) if (a[i]) {
-      const x = i % w, край = x === 0 || x === w - 1 || i < w || i >= a.length - w || !a[i - 1] || !a[i + 1] || !a[i - w] || !a[i + w], о = край ? 255 : тут ? 105 : 60;
+      const x = i % w, край = x === 0 || x === w - 1 || i < w || i >= a.length - w || !a[i - 1] || !a[i + 1] || !a[i - w] || !a[i + w], о = край ? 255 : q.выкл ? 0 : тут ? 105 : 60;
+      if (q.приём === 'грунт' && q.видно && q.видно.a && !край) {          // что останется открытым: цветом грунта, светлой штриховкой
+        const v = q.видно.a[i], с = 1 + ПРИЁМЫ['грунт'].findIndex(z => z[0] === q.значение); if (v && v <= с) { const ш = (x + Math.floor(i / w)) % 9 < 2; [p[4 * i], p[4 * i + 1], p[4 * i + 2]] = ш ? [255, 255, 255] : q.видно.цвет; p[4 * i + 3] = 255; } else if (p[4 * i + 3] < 40) { p[4 * i] = к[0]; p[4 * i + 1] = к[1]; p[4 * i + 2] = к[2]; p[4 * i + 3] = 40; }
+        continue;
+      }
       if (о >= p[4 * i + 3]) { p[4 * i] = к[0]; p[4 * i + 1] = к[1]; p[4 * i + 2] = к[2]; p[4 * i + 3] = о; }
     }
   });
@@ -104,25 +127,27 @@ function рисуй() {
     const h = document.createElement('div'); h.className = 'areah'; const c = document.createElement('i'); c.style.background = q.цвет; h.appendChild(c);
     const п = q.приём && ПРИЁМЫ[q.приём] && ПРИЁМЫ[q.приём].find(p => p[0] === q.значение);
     h.appendChild(кнопка((q.имя ? q.имя[ru() ? 0 : 1] + ' · ' : '') + (q.приём ? L('ar_' + q.приём) + (п ? ': ' + п[ru() ? 1 : 2] : '') : L('ar_new', n + 1)), 'arean', () => { у.тек = n; if (!у.вкл) показать(true); else { холст(); рисуй(); } }));
+    if (q.имя) { const к = document.createElement('input'); к.type = 'checkbox'; к.checked = !q.выкл; к.title = L('ar_takeT'); к.setAttribute('aria-label', L('ar_takeT') + ': ' + q.имя[ru() ? 0 : 1]); к.addEventListener('change', () => { q.выкл = !к.checked; у.тек = n; холст(); рисуй(); св.изменилось(); }); h.insertBefore(к, h.firstChild); }
     h.appendChild(кнопка('×', 'areax', () => { const был = действует(q); у.список.splice(n, 1); у.тек = Math.min(у.тек, у.список.length - 1); холст(); рисуй(); if (был) св.изменилось(); })); h.lastChild.title = L('ar_del'); h.lastChild.setAttribute('aria-label', L('ar_del')); d.appendChild(h);
     if (n === у.тек && у.вкл) {
       if (пусто(q)) { const p = document.createElement('p'); p.className = 'small'; p.textContent = L('ar_hint'); d.appendChild(p); } else {
-        const r = document.createElement('div'); r.className = 'chips'; for (const k of Object.keys(ПРИЁМЫ)) { const b = кнопка(L('ar_' + k), k === q.приём ? 'on' : '', () => { q.приём = k; q.значение = k in НАЧАТЬ ? НАЧАТЬ[k] : null; рисуй(); св.изменилось(); }); b.dataset.p = k; r.appendChild(b); } d.appendChild(r);
+        const r = document.createElement('div'); r.className = 'chips'; for (const k of Object.keys(ПРИЁМЫ)) { const b = кнопка(L('ar_' + k), k === q.приём ? 'on' : '', () => { q.приём = k; q.значение = k in НАЧАТЬ ? НАЧАТЬ[k] : null; холст(); рисуй(); св.изменилось(); }); b.dataset.p = k; r.appendChild(b); } d.appendChild(r);
         if (q.приём) { const p = document.createElement('p'); p.className = 'small'; p.textContent = L('ar_t_' + q.приём); d.appendChild(p); }
         if (q.приём && ПРИЁМЫ[q.приём]) {          // Ф29: пять положений картинками, подписи словами
           const v = document.createElement('div'); v.className = 'pv'; v.setAttribute('role', 'radiogroup'); v.setAttribute('aria-label', L('ar_' + q.приём));
           ПРИЁМЫ[q.приём].forEach((p, i) => {
             const b = document.createElement('button'), im = document.createElement('img'), t = document.createElement('span'); b.type = 'button'; b.className = p[0] === q.значение ? 'on' : ''; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', p[0] === q.значение);
             im.alt = ''; im.loading = 'lazy'; im.onerror = () => im.remove(); im.src = `img/ручки/участок_${q.приём}_${i + 1}.jpg?v=${св.V}`; t.textContent = p[ru() ? 1 : 2]; b.appendChild(im); b.appendChild(t);
-            b.addEventListener('click', () => { q.значение = p[0]; рисуй(); св.изменилось(); }); v.appendChild(b);
+            b.addEventListener('click', () => { q.значение = p[0]; холст(); рисуй(); св.изменилось(); }); v.appendChild(b);
           });
           d.appendChild(v);
         }
+        if (q.приём === 'грунт') { const p = document.createElement('p'), в = q.видно; p.className = 'small areaw'; p.setAttribute('aria-live', 'polite'); p.textContent = !в ? L('ar_gthink') : в.слова ? в.слова[ru() ? 0 : 1] : L('ar_gfail'); d.appendChild(p); }
       }
     }
     box.appendChild(d);
   });
-  $('areaAdd').hidden = !у.вкл || !текущий() || у.список.some(пусто);
+  $('areaAdd').hidden = !у.вкл || !текущий() || у.список.some(пусто); проГрунт();
 }
 export function участкиЯзык() { рисуй(); }
 export function участкиОбновить() { if (св && св.st.busy && у.вкл) показать(false); else рисуй(); }
@@ -136,6 +161,6 @@ export function предложено(сп, беда) {
   if (!у.ждёт) return; у.ждёт = false;
   if (беда) { у.слова = ['ar_fail']; рисуй(); return; }
   у.список = у.список.filter(q => !пусто(q)); const было = у.список.length;
-  for (const q of сп) { const a = вСетку(изСерий(q['ряд'], q.w, q.h), q.w, q.h); if (a.some(v => v)) добавить(a, 'убрать').имя = [q['слова'], q['слова_en']]; }
-  const n = у.список.length - было; у.слова = n ? ['ar_found', n] : ['ar_none']; у.тек = у.список.length - 1; показать(true); if (n) св.изменилось();
+  for (const q of сп) { const a = вСетку(изСерий(q['ряд'], q.w, q.h), q.w, q.h); if (a.some(v => v)) Object.assign(добавить(a, 'убрать'), { имя: [q['слова'], q['слова_en']], выкл: true }); }
+  const n = у.список.length - было; у.слова = n ? ['ar_found', n] : ['ar_none']; у.тек = n ? было : у.список.length - 1; показать(true);
 }
