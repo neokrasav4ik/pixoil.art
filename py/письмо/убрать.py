@@ -131,8 +131,8 @@ def убрать(карта, цель, маска, сид=139):
             I = np.where(д[..., None], _растянуть(I, hк, wк), Iк).astype(np.float32); y, x = np.arange(hк), np.arange(wк); hп, wп = поле[0].shape
             py, px = np.minimum(y // 2, hп - 1), np.minimum(x // 2, wп - 1); поле = (поле[0][py][:, px] * 2 + (y % 2)[:, None], поле[1][py][:, px] * 2 + (x % 2)[None])
         I, поле, ош, G, зона = _уровень(I, д, можно, поле, max(4, min(14, 4 + 3 * k)), rng, МЕСТО, 0.02 if k == len(ур) - 1 else 1.0)
-    # тон у границы: чем округи ошиблись на кайме настоящей натуры, то гармонически разливается внутрь
-    кайма = зона & ~дм; e = np.where(кайма[..., None], мал - G, 0.0); e = np.stack([ndi.gaussian_filter(e[..., c], 1.5) for c in range(3)], -1) / np.maximum(ndi.gaussian_filter(кайма.astype(np.float32), 1.5), 1e-3)[..., None]
+    # тон у границы: чем округи ошиблись на кайме настоящей натуры, то гармонически разливается внутрь; не больше 4 ΔE — если в кайме остался обрезок предмета, он не должен светить внутрь пятном
+    кайма = зона & ~дм; e = np.where(кайма[..., None], np.clip(мал - G, -4.0, 4.0), 0.0); e = np.stack([ndi.gaussian_filter(e[..., c], 1.5) for c in range(3)], -1) / np.maximum(ndi.gaussian_filter(кайма.astype(np.float32), 1.5), 1e-3)[..., None]
     I = np.where(дм[..., None], I + гармонично(np.where(дм[..., None], 0.0, e), дм), I).astype(np.float32)
     # полный размер: крупное — из собранного места, мелочь натуры (мельче 4 px) — из тех же источников
     yy, xx = np.nonzero(места); Yп, Xп = поле; cy, cx = np.minimum(yy // ШАГ, h - 1), np.minimum(xx // ШАГ, w - 1)
