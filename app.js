@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '73';
+const V = '74';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -20,8 +20,8 @@ const st = {
 
 
 // тексты RU/EN — texts.js; «умный художник» — smart.js (получает от страницы то, что ему нужно, через подключить)
-import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=73';
-import { подключить, spDecision, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=73';
+import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=74';
+import { подключить, spSuggested, spDecision, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=74';
 подключить({ V, st, tIn, L, spName, addLabels, язык: () => lang, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView });
 
 // смена 55: режим «умный художник» на странице (галочка включена, письмо не пиксельное) — без следов старого письма:
@@ -135,6 +135,7 @@ function onMsg(w, m) {
       showPng(m.flat); spStages(true);
       say('sp_stage', [m.name, st.lastN || 0, secs()], null);
       break;
+    case 'suggested': spSuggested(m); break;      // шаг 7б: «Что не писать?»
     case 'natura': {            // смена 55: фото на холсте письма (для поля до письма и шторки)
       if (m.key !== st.imageId) break;
       const c = document.createElement('canvas'); c.width = m.w; c.height = m.h; c.className = 'cmpnat';

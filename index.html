@@ -9,7 +9,7 @@
 <meta property="og:description" content="Turn any picture into an oil painting made of real brush strokes, right in your browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=73">
+<link rel="stylesheet" href="style.css?v=74">
 </head>
 <body>
 <header class="top">
@@ -97,6 +97,7 @@
         <button type="button" class="cmpbtn" id="cmpBtn" hidden></button>
         <label class="lightsw" id="lightSw"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg><span data-t="light" data-t-title="lightTitle">Light</span><input type="range" id="light" min="0" max="1" step="0.05" value="1"><output id="lightOut">100 %</output></label></div>
       <div class="mapwrap" id="mapwrap"><img id="mapimg" alt=""></div>
+      <div class="mapwrap areawrap" id="areawrap"><img id="areaimg" alt=""><canvas id="areacv" width="1" height="1"></canvas><i id="areacur" hidden></i></div>
       <div class="empty" id="empty">
         <svg class="dropico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         <p class="big" data-t="dropTitle">Drop a picture here</p>
@@ -115,6 +116,19 @@
       <p class="sph"><span data-t="spDetail">How far to paint</span> <span class="tip" tabindex="0" data-t-tip="tipSpBudget">?</span></p>
       <div class="chips" id="spChips"></div>
       <p class="small"><label><span data-t="spBudget">Strokes:</span> <input id="spBudget" type="number" min="10" step="1" value="300" list="spBudgets" inputmode="numeric"><datalist id="spBudgets"><option value="60"><option value="100"><option value="300"><option value="1000"><option value="3000"><option value="10000"></datalist></label></p>
+    </div>
+
+    <!-- шаг 7б: участки — место, выделенное человеком, и как оно написано (areas.js) -->
+    <div class="areas sp-only" id="areaBox" hidden>
+      <p class="sph"><span data-t="ar_h">Places painted your way</span> <span class="tip" tabindex="0" data-t-tip="tipAreas">?</span></p>
+      <div class="btns"><button type="button" id="areaOpen">Mark a place</button><button type="button" id="areaSuggest" data-t="ar_suggest" data-t-title="ar_suggestT">What to leave out?</button></div>
+      <div id="areaTools" hidden>
+        <div class="chips" id="areaMode"><button type="button" data-m="кисть" data-t="ar_brush">Brush</button><button type="button" data-m="ластик" data-t="ar_eraser">Eraser</button><button type="button" data-m="область" data-t="ar_region" data-t-title="ar_regionT">Whole area</button></div>
+        <label class="ctl small" id="areaSizeBox"><span class="name" data-t="ar_size">Brush size</span><input type="range" id="areaSize" min="1" max="30" step="1" value="8"></label>
+      </div>
+      <p class="small" id="areaNote" aria-live="polite"></p>
+      <div id="areaList"></div>
+      <button type="button" class="link small" id="areaAdd" data-t="ar_add" hidden>+ one more place</button>
     </div>
 
     <div class="act">
@@ -177,6 +191,6 @@
   <p id="ver"></p>
 </footer>
 
-<script type="module" src="app.js?v=73"></script>
+<script type="module" src="app.js?v=74"></script>
 </body>
 </html>

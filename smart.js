@@ -1,10 +1,12 @@
 // pixoil.art — «умный художник» на странице: анализ картинки и слои карты (шаг 2), стиль карточками, рецепт и ручки по
 // стадиям, лента стадий (шаги 3а–4). Старое письмо — app.js; тексты — texts.js; сборка стиля «общее + отличия» — recipe.js.
 // Что нужно от страницы (состояние, статус, показ картины), app.js отдаёт через подключить() — без обратного импорта.
-import { собрать } from './recipe.js?v=73';
+import { собрать } from './recipe.js?v=74';
+import { подключитьУчастки, участкиПисьму, участкиИзФайла, участкиФото, участкиЯзык, участкиОбновить, новоеФото, предложено, показать as участкиПоказать } from './areas.js?v=74';
 const $ = (id) => document.getElementById(id);
 let V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView;
-export function подключить(о) { ({ V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView } = о); }
+export function подключить(о) { ({ V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView } = о);
+  подключитьУчастки({ V, L, язык, sp, st, изменилось: spChanged, предложить: spSuggest, закрытьСлои: () => spShow('off') }); }
 
 // ---------- «Умный художник (эксперимент)», шаг 2: анализ картинки и просмотр карт ----------
 // Галочка по умолчанию выключена: без неё не создаётся поток анализа и не запрашивается ни один файл сетей.
@@ -39,7 +41,7 @@ function spMapVis(on) { $('spMap').hidden = !on; }
 function spKill() { if (sp.worker) { sp.worker.terminate(); sp.worker = null; } }
 function spOff() {
   sp.on = false; spKill(); sp.job++; sp.state = 'off'; sp.info = null; sp.layers = {}; sp.ids = null; sp.map = null; sp.forImage = -1;
-  spShow('off'); spMapVis(false); if (!spPixel()) spNote(null);
+  spShow('off'); spMapVis(false); if (!spPixel()) spNote(null); участкиПоказать(false);
   window.__pixoilMap = null; spControls();
 }
 function spWorker() {
@@ -69,7 +71,7 @@ function spMsg(m) {
     else if (m.stage === 'net') spNote('sp_net', [spName(m.net)], 0.1 + 0.6 * m.frac);
     else spNote('sp_' + m.stage, [], m.stage === 'map' ? 0.75 : m.stage === 'faces' ? 0.7 : null);
   } else if (m.type === 'amap') {
-    sp.info = m.info; Object.assign(sp.layers, m.layers); sp.ids = { a: new Uint16Array(m.ids.buf), w: m.ids.w, h: m.ids.h }; sp.map = m.map; sp.mapId = ++sp.mapN; sp.state = 'ready';
+    sp.info = m.info; Object.assign(sp.layers, m.layers); sp.ids = { a: new Uint16Array(m.ids.buf), w: m.ids.w, h: m.ids.h }; sp.map = m.map; sp.mapId = ++sp.mapN; sp.state = 'ready'; участкиОбновить();
     window.__pixoilMap = { info: sp.info, map: sp.map, layers: sp.layers };       // для проверок: карта сайта против карты стенда
     spMapVis(!st.busy); spNote(null); spPanel(); spShow(sp.layer);
   } else if (m.type === 'atime') { sp.T = m.T; sp.netBytes = m.net_bytes; window.__pixoilMapTime = { T: m.T, net_bytes: m.net_bytes }; spPanel(); }
@@ -110,6 +112,7 @@ function spControls() {
 function spShow(k) {
   if (k !== 'off' && st.busy) k = 'off';        // замечание приёмки шага 2: во время письма слой не открывается (он закрывал бы холст с ходом письма)
   if (k !== 'off' && !sp.layers[k]) k = 'off';
+  if (k !== 'off') участкиПоказать(false);
   sp.layer = k; document.body.classList.toggle('map-on', k !== 'off');
   document.querySelectorAll('#spLayers button').forEach((b, n) => b.classList.toggle('on', ['off', ...SP_LAYERS][n] === k));
   $('mapread').textContent = '';
@@ -156,12 +159,21 @@ function spStages(going) {
     t.textContent = (st.stages.length + 1) + '. ' + L('spStopFig', st.stopN); c.appendChild(t); c.appendChild(b); f.appendChild(im); f.appendChild(c); p.appendChild(f);
   }
 }
-function spNewImage() { spDecision(null); if (sp.on) { spKill(); sp.state = 'off'; sp.forImage = -1; sp.info = null; sp.layers = {}; spShow('off'); spMapVis(false); spStart(); } }
+// шаг 7б: «Предложить» — что живописец мог бы не писать; считает воркер письма по карте и фото, письма не запускает
+function spSuggest() {
+  if (!spSmart() || st.busy) { предложено([], true); return; }
+  const m = { cmd: 'suggest', imageId: st.imageId, mapId: sp.mapId };
+  if (st.sentImageTo !== st.worker) { предложено([], true); return; }
+  if (sp.sentMapTo !== st.worker || sp.sentMapId !== sp.mapId) { m.map = { npz: sp.map.npz.slice(0), json: sp.map.json.slice(0) }; sp.sentMapTo = st.worker; sp.sentMapId = sp.mapId; }
+  st.worker.postMessage(m);
+}
+function spSuggested(m) { if (m.imageId === st.imageId) предложено(m.items || [], m.message); }
+function spNewImage() { новоеФото(); участкиФото($('src').src); spDecision(null); if (sp.on) { spKill(); sp.state = 'off'; sp.forImage = -1; sp.info = null; sp.layers = {}; spShow('off'); spMapVis(false); spStart(); } }
 // перед письмом поток анализа отпускается: память сетей и его Python свободны, слои и карта остаются у страницы
-function spBeforePaint() { for (const s of st.stages) if (s.url) URL.revokeObjectURL(s.url); $('spStages').hidden = true; if (sp.worker) { spKill(); sp.job++; if (sp.state === 'loading') { sp.state = 'off'; sp.forImage = -1; spNote('sp_paused'); } } spShow('off'); spMapVis(false); }      // слои на время письма убраны
-function spAfterPaint() { if (sp.on && sp.state !== 'ready') spStart(); if (sp.on && sp.state === 'ready') spMapVis(true); }
-function spReset() { spBox.checked = false; spOff(); spBox.disabled = false; spNote(null); }
-function spLang() { opLang(); if (sp.recipe) { spCards(); spKnobs(); spStops(); spChips(); } if (!$('spStages').hidden) spStages(!!st.stopPng); if (sp.note) spNote(...sp.note); if (sp.state === 'ready') spPanel(); spCheck(); }
+function spBeforePaint() { участкиПоказать(false); for (const s of st.stages) if (s.url) URL.revokeObjectURL(s.url); $('spStages').hidden = true; if (sp.worker) { spKill(); sp.job++; if (sp.state === 'loading') { sp.state = 'off'; sp.forImage = -1; spNote('sp_paused'); } } spShow('off'); spMapVis(false); }      // слои на время письма убраны
+function spAfterPaint() { участкиОбновить(); if (sp.on && sp.state !== 'ready') spStart(); if (sp.on && sp.state === 'ready') spMapVis(true); }
+function spReset() { новоеФото(); spBox.checked = false; spOff(); spBox.disabled = false; spNote(null); }
+function spLang() { участкиЯзык(); opLang(); if (sp.recipe) { spCards(); spKnobs(); spStops(); spChips(); } if (!$('spStages').hidden) spStages(!!st.stopPng); if (sp.note) spNote(...sp.note); if (sp.state === 'ready') spPanel(); spCheck(); }
 // замечание приёмки шага 3а (выход мазков за рамку) — строкой под «Картами анализа», не тревогой у кнопки (разбор 54, Н12)
 function spCheck(n) { if (n !== undefined) sp.out = n; const e = $('spCheck'); e.hidden = !(sp.out > 0); e.textContent = sp.out > 0 ? L('sp_frame_out', sp.out) : ''; }
 // имя файла картины у умного художника: стиль и число мазков
@@ -278,7 +290,7 @@ function spDecision(i) {
 function spKnobMark(c) { c.classList.toggle('moved', spKnobVal(c.dataset.where, c.dataset.knob) !== spStyleKnob(c.dataset.where, c.dataset.knob)); spRecipeNote(); }
 function spRecipeNote() { if (sp.recipe) $('spRecipeName').textContent = L('sp_recipe', sp.style === 'свой' ? (sp.recipe['имя'] || L('spOwn')) : spName(sp.style), spMoved()); }
 // что уходит письму: рецепт стиля и положения ручек (Python: паспорт.числа → рецепт.развернуть)
-function spPassport() { return sp.recipe ? JSON.stringify({ 'рецепт': sp.recipe, 'ручки': sp.knobs }) : ($('spManner').value || 'собранный'); }
+function spPassport() { const уч = участкиПисьму(); return sp.recipe ? JSON.stringify({ 'рецепт': sp.recipe, 'ручки': sp.knobs, ...(уч ? { 'участки': уч } : {}) }) : ($('spManner').value || 'собранный'); }
 $('spExpTab').addEventListener('click', () => { document.body.classList.add('exp-open'); $('spExpBody').hidden = false; $('spExpTab').setAttribute('aria-expanded', 'true'); });
 $('spExpClose').addEventListener('click', () => { document.body.classList.remove('exp-open'); $('spExpBody').hidden = true; $('spExpTab').setAttribute('aria-expanded', 'false'); });
 $('spReset').addEventListener('click', () => { if (!sp.recipe) return; sp.knobs = JSON.parse(JSON.stringify(sp.recipe['ручки'] || {})); spKnobs(); spChanged(); });
@@ -286,6 +298,7 @@ $('spReset').addEventListener('click', () => { if (!sp.recipe) return; sp.knobs 
 $('spSaveR').addEventListener('click', () => {
   if (!sp.recipe) return;
   const r = JSON.parse(JSON.stringify(sp.recipe)); r['ручки_стиля'] = r['ручки_стиля'] || r['ручки'] || {}; r['ручки'] = JSON.parse(JSON.stringify(sp.knobs)); r['основа'] = r['основа'] || sp.style;
+  const уч = участкиПисьму(); if (уч) r['участки'] = уч; else delete r['участки'];      // шаг 7б: выделенные места — в том же файле (маски в долях кадра)
   r['сид'] = st.seed;      // смена 27 (правка 7 приёмки шага 4): сид в файле — загруженный рецепт и завтра пишет ту же картину
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(r, null, 1)], { type: 'application/json' })); a.download = st.name + '_рецепт_' + (r['основа'] || 'свой') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 });
@@ -293,7 +306,8 @@ $('spLoadR').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { const r = JSON.parse(await f.text()); if (r['версия'] !== 2 || !r['числа']) throw new Error('v');
     if (Number.isInteger(r['сид']) && r['сид'] > 0) { st.seed = r['сид']; $('seedOut').textContent = st.seed; }      // тот же сид — та же картина
-    sp.own = r; addLabels(r['подписи']); spPickStyle('свой'); $('spExpNote').textContent = '';
+    const уч = r['участки']; delete r['участки'];
+    sp.own = r; addLabels(r['подписи']); spPickStyle('свой'); $('spExpNote').textContent = участкиИзФайла(уч) ? '' : L('ar_otherframe');
   } catch (er) { $('spExpNote').textContent = L('sp_badrecipe'); }
 });
 
@@ -366,4 +380,4 @@ function opAfter(i) { $('opOut').textContent = i && i['опыт'] ? JSON.stringi
 $('opOn').addEventListener('change', () => { op.on = $('opOn').checked; $('opBody').hidden = !op.on; if (op.on) opLoad(); spChanged(); });
 $('opPick').addEventListener('change', () => { op.name = $('opPick').value; opDraw(); spChanged(); });
 
-export { spDecision, opPayload, opAfter, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck };
+export { spSuggested, spDecision, opPayload, opAfter, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck };
