@@ -270,7 +270,7 @@ function hideFinal() { document.body.classList.remove('final-on'); }
 // холст письма той же формы, что пришедшая картинка: у умного художника и у старого письма кадр бывает разный
 function fitView(w, h) {
   const off = (c) => Math.abs(Math.log((c[0] / c[1]) / (w / h))), c = st.canvases.reduce((a, b) => (off(b) < off(a) - 0.004 ? b : a));
-  if (view.width !== c[0] || view.height !== c[1]) { view.width = c[0]; view.height = c[1]; }
+  if (view.width !== c[0] || view.height !== c[1]) { view.width = c[0]; view.height = c[1]; cmpSync(); }
 }
 function showPhoto() {
   if (st.natura && st.natura.width === view.width && st.natura.height === view.height) {
@@ -290,7 +290,7 @@ function smartView(on) {
 // шторка «фото / картина»: слева от черты — фото (натура), справа — картина; тянуть мышью или пальцем, стрелки с клавиатуры
 const cmp = $('cmp'), cmpBar = $('cmpBar');
 function cmpSync() {
-  const can = smartMode() && !!st.natura;
+  const can = smartMode() && !!st.natura && Math.abs(st.natura.width * view.height - st.natura.height * view.width) < 0.02 * view.width * view.height;      // в поле картина другого кадра (старое письмо) — сравнивать не с чем
   $('cmpBtn').hidden = !can; if (!can) st.cmp = false;
   cmp.hidden = !st.cmp; $('cmpBtn').textContent = L(st.cmp ? 'cmpOff' : 'cmpOn'); $('cmpBtn').classList.toggle('on', !!st.cmp);
   for (const x of [...cmp.querySelectorAll('canvas.cmpnat')]) if (x !== st.natura || !st.cmp) x.remove();
