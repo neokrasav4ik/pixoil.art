@@ -275,9 +275,10 @@ async function писать_умно(m, K) {
       const отв = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'gaps', zones: шаг['зоны'][w], args: шаг['просветы'] })));
       if (пл) пл.в.postMessage({ cmd: 'answer', parts: отв.map(d => d.json) });
       else отв.forEach((d, w) => К.умно_ответ(w, d.json));
-    } else if (шаг['запрос'] === 'взгляд') {            // поиски: опыт смотрит на настоящий холст — полосы без света
+    } else if (шаг['запрос'] === 'взгляд') {            // поиски и стадия «лицо» (шаг 7б): смотрят на настоящий холст — полосы без света
       const пл_ = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'flat', rect: полосы[w] })));
-      пл_.forEach((d, w) => py.globals.get('_умно_взгляд')(w, new Uint8Array(d.buf)));
+      if (пл) { const б = пл_.map(d => d.buf); пл.в.postMessage({ cmd: 'answer', flats: б }, б); }
+      else пл_.forEach((d, w) => py.globals.get('_умно_взгляд')(w, new Uint8Array(d.buf)));
     } else if (шаг['запрос'] === 'стадия') {
       const виды = await Promise.all(бр.map((м, w) => м.спросить({ cmd: 'view', rect: полосы[w], surface: 'полуматовое' })));
       виды.forEach((d, w) => py.globals.get('_умно_вид')(w, new Uint8Array(d.lit), new Uint8Array(d.flat)));
