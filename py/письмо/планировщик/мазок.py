@@ -545,11 +545,14 @@ class Мазок:
         т = [P[0]]
         for a, b in zip(P[:-1], P[1:]):
             n = max(1, int(math.ceil(float(np.hypot(*(b - a))) / шаг))); т += [a + (b - a) * (k / n) for k in range(1, n + 1)]
-        lo, hi = 1e9, -1e9
+        мн, мк = [], []
         for x, y in т:
             x0, x1, y0, y1 = max(0, int(x) - r), min(W, int(x) + r + 1), max(0, int(y) - r), min(H, int(y) + r + 1)
-            if x0 < x1 and y0 < y1: о = L[y0:y1, x0:x1]; lo = min(lo, float(о.min())); hi = max(hi, float(о.max()))
-        if lo > hi: return цвет
+            if x0 < x1 and y0 < y1: о = L[y0:y1, x0:x1]; мн.append(float(о.min())); мк.append(float(о.max()))
+        if not мн: return цвет
+        # смена 166: предел — среднее вдоль пути, а не одна крайняя точка: блик в 10 px под ходом в 40 px разрешал белую
+        # краску на всю длину (белая губа l1 3000); тычку по самому блику предел прежний
+        lo, hi = float(np.mean(мн)), float(np.mean(мк))
         def в_пред(c):
             ок = оклаб(в_лин(np.asarray(c, np.uint8)))
             if lo <= float(ок[0]) <= hi: return c
