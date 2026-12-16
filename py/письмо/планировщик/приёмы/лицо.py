@@ -175,7 +175,7 @@ def _e_тела(я, ст, с_т, ч, iy, ix, Wк):
     if т:
         w = np.where(я._слой_план[iy, ix] == я._слой_код(ст['слой']), (~я._сухо[iy, ix]) * (1.0 - я._сухость[iy, ix]), 0.0).astype(np.float32)
         e0, e1 = [float(np.interp(Wк, *zip(*v))) if isinstance(v, list) else float(v) for v in т['e']]          # число или таблица [[ширина, e], …]
-        return (e0 + (e1 - e0) * w).astype(np.float32)
+        return я.краска_e(ст, с_т.get('краска', ст.get('краска')), (e0 + (e1 - e0) * w).astype(np.float32))
     с = dict(ст, **с_т); e = я.e_клеток(iy, ix, ст['слой'], я.e_хода(с, float(с['нагрузка']), я.пик_хода(с), 0.0))
     return e
 
