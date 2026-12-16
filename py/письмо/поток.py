@@ -48,6 +48,7 @@ def рамка_оценка(ctrl, W, конец=None, команда=None):
     выше 0,9: такие ходы не пропускает `охрана`."""
     P = np.asarray(ctrl, float)[:, :2]; k = 3.0 if конец == 'смахивание' else ПОЛЕ
     if команда is not None and (команда.get('наклон') or команда.get('поворот')): k *= ПОЛЕ_УГЛЫ
+    if команда is not None and (команда.get('kw') or {}).get('разбавитель'): k += 0.15          # №172 (смена 162): жидкий ход плоской расплывается — выходил за оценку на 13 и 17 px (na13 300, na5 1000)
     m = k * float(W) + 22.0
     return [int(np.floor(P[:, 0].min() - m)), int(np.floor(P[:, 1].min() - m)), int(np.ceil(P[:, 0].max() + m)), int(np.ceil(P[:, 1].max() + m))]
 

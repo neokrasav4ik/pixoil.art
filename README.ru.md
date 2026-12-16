@@ -56,7 +56,7 @@
 Локально: `python3 -m http.server` в корне и открыть http://localhost:8000.
 
 ## Лицензия
-AGPL-3.0 (см. `LICENSE`), как и движок aibrush. Pyodide — MPL-2.0; YuNet — MIT. Картинки, сделанные на сайте, — ваши.
+AGPL-3.0 (см. `LICENSE`), как и движок aibrush. Pyodide — MPL-2.0; YuNet — MIT. Картинки, сделанные на сайте, — ваши. Карточки стилей и картинки ручек (`img/`) написаны с фотографий набора [HDR+ Burst Photography Dataset](https://hdrplusdata.org/) (Hasinoff и др., Google, 2016; CC BY-SA) и распространяются по той же лицензии CC BY-SA.
 
 ## Поддержать
 

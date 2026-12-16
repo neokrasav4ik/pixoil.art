@@ -56,7 +56,7 @@ Without a browser: `pip install numpy scipy pillow`, then `python3 py/конве
 Locally: run `python3 -m http.server` in the repo root and open http://localhost:8000.
 
 ## License
-AGPL-3.0 (see `LICENSE`), same as the aibrush engine. Pyodide is MPL-2.0; YuNet is MIT. Pictures you make on the site are yours.
+AGPL-3.0 (see `LICENSE`), same as the aibrush engine. Pyodide is MPL-2.0; YuNet is MIT. Pictures you make on the site are yours. Style cards and control previews (`img/`) are painted from photos of the [HDR+ Burst Photography Dataset](https://hdrplusdata.org/) (Hasinoff et al., Google, 2016; CC BY-SA) and are shared under the same CC BY-SA licence.
 
 ## Support
 
