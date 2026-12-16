@@ -41,7 +41,7 @@ async function старт(job) {
   py.unpackArchive(new Uint8Array(пакет), 'zip', { extractDir: '/pix' });
   await py.runPythonAsync(`
 import sys
-sys.path.insert(0, '/pix/анализ'); sys.path.insert(0, '/pix/раскладка')
+sys.path.insert(0, '/pix/письмо'); sys.path.insert(0, '/pix/анализ'); sys.path.insert(0, '/pix/раскладка')
 import анализ as А
 from pyodide.ffi import to_js
 import json as _json
@@ -57,6 +57,12 @@ def _малые(ширина):
 def _карта():
     a, b = А.карта_байтами(); return to_js([to_js(a), to_js(b)])
 def _сырьё(): return to_js(А.сырьё_байтами())
+def _есть(): return А.есть()
+def _плитка_нужна(имя): return to_js(А.плитки_нужны(имя))
+def _плитка_вход(имя, i):
+    б, размеры = А.плитка_вход(имя, i); return to_js([to_js(б), to_js(размеры)])
+def _плитка_принять(имя, i, ответы, размеры): А.плитка_принять(имя, i, [a.to_bytes() for a in ответы], размеры.to_py())
+def _предложить(npz, js, бюджет): return _json.dumps(А.предложить(None if npz is None else npz.to_bytes(), None if js is None else js.to_bytes(), бюджет), ensure_ascii=False)
 `);
   А = (имя) => py.globals.get(имя);
 }
@@ -81,6 +87,20 @@ function слои_и_карта(job, инфо, какие) {
   шлю({ type: 'amap', job, info: инфо, layers: слои, ids: { buf: малые, w: mw, h: mh }, map: { npz: к1, json: к2 } }, передать);
 }
 
+// картинка — в Python анализа
+async function открыть(m) {
+  try {                                        // файл раскодирует браузер (тот же раскодировщик, что у письма); уменьшает картинку PIL
+    const bmp = await createImageBitmap(new Blob([m.image]));
+    const k = Math.min(1, 8192 / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+    const cv = new OffscreenCanvas(w, h), cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(bmp, 0, 0, w, h); bmp.close();
+    const px = cx.getImageData(0, 0, w, h).data;
+    return JSON.parse(А('_открыть_точки')(new Uint8Array(px.buffer, px.byteOffset, px.byteLength), w, h));
+  } catch (e) {                                // нет OffscreenCanvas или файл не раскодировался: читает PIL (карта может слегка отличаться)
+    return JSON.parse(А('_открыть')(new Uint8Array(m.image), m.fallback ? new Uint8Array(m.fallback) : null));
+  }
+}
+
 let готов = null;
 async function анализ(m) {
   const job = m.job, t0 = performance.now(), T = {};
@@ -89,17 +109,7 @@ async function анализ(m) {
   await готов; T['python'] = performance.now() - t0;
   шлю({ type: 'astage', job, stage: 'open' });
   let t = performance.now();
-  let откр = null;
-  try {                                        // файл раскодирует браузер (тот же раскодировщик, что у письма); уменьшает картинку PIL
-    const bmp = await createImageBitmap(new Blob([m.image]));
-    const k = Math.min(1, 8192 / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
-    const cv = new OffscreenCanvas(w, h), cx = cv.getContext('2d', { willReadFrequently: true });
-    cx.drawImage(bmp, 0, 0, w, h); bmp.close();
-    const px = cx.getImageData(0, 0, w, h).data;
-    откр = JSON.parse(А('_открыть_точки')(new Uint8Array(px.buffer, px.byteOffset, px.byteLength), w, h));
-  } catch (e) {                                // нет OffscreenCanvas или файл не раскодировался: читает PIL (карта может слегка отличаться)
-    откр = JSON.parse(А('_открыть')(new Uint8Array(m.image), m.fallback ? new Uint8Array(m.fallback) : null));
-  }
+  const откр = await открыть(m);
   T['open'] = performance.now() - t;
   t = performance.now(); await исполнитель(job);
   for (const [имя, путь, байт] of СЕТИ) {
@@ -129,13 +139,44 @@ async function анализ(m) {
   шлю({ type: 'atime', job, T, net_bytes: из_сети });
 }
 
+// «Что не писать?» (шаг 7б): только по кнопке. Сети смотрят ещё раз, на четыре плитки кадра крупнее, а из сети глубины берётся и то,
+// что у неё внутри, — вид каждого кусочка (DINOv2, выход slice_7). Веса те же: в файле onnx повторное поле graph сливается с
+// первым, поэтому дописка в конец байтов просто называет ещё один выход. Анализ картинки этого не касается.
+const ВИД = 'slice_7';
+function дописатьВыход(веса, имя) {
+  const с = new TextEncoder().encode(имя), выход = [10, с.length, ...с, 18, 4, 10, 2, 8, 1], граф = [98, выход.length, ...выход];      // всё короче 128 байт: длина — один байт
+  const o = new Uint8Array(веса.length + граф.length + 2); o.set(веса); o.set([58, граф.length, ...граф], веса.length); return o;
+}
+async function предложить(m) {
+  const t0 = performance.now(); if (!готов) готов = старт(-1); await готов;
+  if (!А('_есть')()) await открыть(m);                                    // после письма поток анализа новый: картинку открыть заново
+  await исполнитель(-1);
+  const план = СЕТИ.map(([имя, путь, байт]) => [имя, путь, байт, Array.from(А('_плитка_нужна')(имя))]).filter(q => q[3].length);
+  const ВЕС = { 'глубина': 10, 'сцена': 2, 'человек': 1, 'предмет': 1 }, всего = план.reduce((a, q) => a + q[3].length * ВЕС[q[0]], 0) + 12; let есть = 0;
+  for (const [имя, путь, байт, плитки] of план) {
+    let веса = await файл('seti/' + путь, байт, -1); if (имя === 'глубина') веса = дописатьВыход(веса, ВИД);
+    const с = await ort.InferenceSession.create(веса, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+    for (const i of плитки) {
+      const [бвх, размеры] = А('_плитка_вход')(имя, i), r = await с.run({ [с.inputNames[0]]: new ort.Tensor('float32', new Float32Array(копия(бвх)), Array.from(размеры)) });
+      const ys = [r[с.outputNames[0]]]; if (имя === 'глубина') ys.push(r[ВИД]);
+      А('_плитка_принять')(имя, i, ys.map(y => new Uint8Array(y.data.buffer, y.data.byteOffset, y.data.byteLength)), ys.map(y => Array.from(y.dims)));
+      есть += ВЕС[имя]; шлю({ type: 'sstage', imageId: m.imageId, frac: есть / всего });
+    }
+    await с.release();
+  }
+  const t1 = performance.now(), items = JSON.parse(А('_предложить')(m.map ? new Uint8Array(m.map.npz) : null, m.map ? new Uint8Array(m.map.json) : null, m.budget || 300));
+  шлю({ type: 'suggested', imageId: m.imageId, items, T: { nets: t1 - t0, find: performance.now() - t1 } });
+}
+
 let очередь = Promise.resolve();
 self.onmessage = (ev) => {
   const m = ev.data;
   очередь = очередь.then(async () => {
     try {
       if (m.cmd === 'analyze') await анализ(m);
+      if (m.cmd === 'suggest') await предложить(m);
     } catch (e) {
+      if (m.cmd === 'suggest') { шлю({ type: 'suggested', imageId: m.imageId, items: [], message: String(e && e.message || e).slice(0, 300) }); return; }
       шлю({ type: 'aerror', job: m.job, message: String(e && e.message || e) });
     }
   });

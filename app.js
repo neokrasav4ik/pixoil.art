@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '74';
+const V = '77';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -20,8 +20,8 @@ const st = {
 
 
 // тексты RU/EN — texts.js; «умный художник» — smart.js (получает от страницы то, что ему нужно, через подключить)
-import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=74';
-import { подключить, spDecision, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=74';
+import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=77';
+import { подключить, spGroundFit, spDecision, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=77';
 подключить({ V, st, tIn, L, spName, addLabels, язык: () => lang, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView });
 
 // смена 55: режим «умный художник» на странице (галочка включена, письмо не пиксельное) — без следов старого письма:
@@ -93,6 +93,7 @@ function onMsg(w, m) {
   switch (m.type) {
     case 'stage':
       if ((st.stopShown || st.stopQuiet) && !st.busy) break;      // смена 55: после «Стоп» новый поток грузится молча — статус «Остановлено…» остаётся
+      if (m.stage === 'paint' && st.canvases && st.canvases[1]) fitView(...st.canvases[smartMode() ? 1 : 0]);
       if (st.image || m.stage === 'pyodide' || m.stage === 'packages') say('s_' + m.stage);
       break;
     case 'ready':
@@ -105,7 +106,7 @@ function onMsg(w, m) {
       st.layoutInfo = { W: i.W, H: i.H, k: i['красок'], n: i['листьев'] || 0 };
       const кл = i['кл'] || Math.max(8, Math.round((sideVal() || 1280) / Math.max(i.W, i.H)));
       st.mode = i['режим']; spSync(); showKr(); st.sideReal = i['сторона']; st.kReal = i['красок']; showSide(st.sideReal); showK(st.kReal);
-      view.width = i.W * кл; view.height = i.H * кл;      // холст письма; кадры и схема рисуются в него с масштабом
+      view.width = i.W * кл; view.height = i.H * кл; st.canvases = [[view.width, view.height]];      // холст письма; кадры и схема рисуются в него с масштабом
       st.schemePng = m.png;
       setImg($('scheme'), m.png);
       // готовая картина остаётся в поле до «Писать», новая сетка — в миниатюре (или в поле, если сейчас сравнивают)
@@ -135,10 +136,13 @@ function onMsg(w, m) {
       showPng(m.flat); spStages(true);
       say('sp_stage', [m.name, st.lastN || 0, secs()], null);
       break;
+    case 'ground': spGroundFit(m); break;      // смена 144: где в месте годится грунт
     case 'natura': {            // смена 55: фото на холсте письма (для поля до письма и шторки)
       if (m.key !== st.imageId) break;
       const c = document.createElement('canvas'); c.width = m.w; c.height = m.h; c.className = 'cmpnat';
       c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.rgba), m.w, m.h), 0, 0);
+      if (st.canvases) st.canvases = [st.canvases[0], [m.w, m.h]];          // смена 145 (№162): у умного художника кадр весь, у старого письма — по зеркальной оси
+      if (smartMode() && st.canvases && !hasPainting() && !st.stopShown) fitView(m.w, m.h);
       st.natura = c; cmpSync();
       if (smartMode() && !st.busy && !st.stopShown && !hasPainting()) showPhoto();
       break;
@@ -222,6 +226,7 @@ async function showPng(buf, pixel, frame) {
   const bmp = await createImageBitmap(new Blob([buf], { type: 'image/png' }));
   if (my !== showing) { bmp.close(); return; }
   if (view.width < 8) { view.width = bmp.width; view.height = bmp.height; }
+  else if (st.canvases && st.canvases[1]) fitView(bmp.width, bmp.height);
   st.frameK = frame ? bmp.width / view.width : 1;      // смена 55: во сколько раз кадр письма мельче холста (для картины после «Стоп»)
   ctx.imageSmoothingEnabled = !pixel; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bmp, 0, 0, view.width, view.height);
@@ -261,6 +266,11 @@ lightIn.value = st.light; $('lightOut').textContent = Math.round(st.light * 100)
 function hideFinal() { document.body.classList.remove('final-on'); }
 // смена 55: до письма у умного художника в поле — фото, уложенное на холст так же, как его будет писать художник
 // («натура» из воркера); пока её нет — сама картинка
+// холст письма той же формы, что пришедшая картинка: у умного художника и у старого письма кадр бывает разный
+function fitView(w, h) {
+  const off = (c) => Math.abs(Math.log((c[0] / c[1]) / (w / h))), c = st.canvases.reduce((a, b) => (off(b) < off(a) - 0.004 ? b : a));
+  if (view.width !== c[0] || view.height !== c[1]) { view.width = c[0]; view.height = c[1]; cmpSync(); }
+}
 function showPhoto() {
   if (st.natura && st.natura.width === view.width && st.natura.height === view.height) {
     showing++; ctx.imageSmoothingEnabled = true; ctx.drawImage(st.natura, 0, 0);
@@ -279,7 +289,7 @@ function smartView(on) {
 // шторка «фото / картина»: слева от черты — фото (натура), справа — картина; тянуть мышью или пальцем, стрелки с клавиатуры
 const cmp = $('cmp'), cmpBar = $('cmpBar');
 function cmpSync() {
-  const can = smartMode() && !!st.natura;
+  const can = smartMode() && !!st.natura && Math.abs(st.natura.width * view.height - st.natura.height * view.width) < 0.02 * view.width * view.height;      // в поле картина другого кадра (старое письмо) — сравнивать не с чем
   $('cmpBtn').hidden = !can; if (!can) st.cmp = false;
   cmp.hidden = !st.cmp; $('cmpBtn').textContent = L(st.cmp ? 'cmpOff' : 'cmpOn'); $('cmpBtn').classList.toggle('on', !!st.cmp);
   for (const x of [...cmp.querySelectorAll('canvas.cmpnat')]) if (x !== st.natura || !st.cmp) x.remove();

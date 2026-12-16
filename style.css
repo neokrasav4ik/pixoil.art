@@ -311,3 +311,18 @@ body:not(.has-image) .thumbs { display: none; }
 .pv button.on { border-color: var(--copper); background: var(--surface-control); color: var(--ink); }
 .pv img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; background: var(--bg-thumb); display: block; }
 .spdec { color: var(--ink2); margin: 4px 0 2px; }
+
+/* шаг 7б: участки — выделение места поверх фото (areas.js) */
+.has-image.area-on .fw, .has-image.area-on #view, .has-image.area-on #final, .has-image.area-on #mapwrap { display: none; }
+.has-image.area-on .areawrap { display: block; }
+.areawrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#areacur { position: absolute; border: 1.5px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .55); pointer-events: none; }
+.areas { margin-bottom: 18px; }
+#areaTools { margin-top: 10px; }
+.area { border: 1px solid var(--line); border-radius: var(--r-md); padding: 6px 8px; margin-top: 8px; }
+.area.on { border-color: var(--line2); }
+.areah { display: flex; align-items: center; gap: 8px; }
+.areah i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.areah button { background: none; border: 0; padding: 2px; color: var(--ink); font: inherit; font-size: 13.5px; cursor: pointer; text-align: left; }
+.areah .arean { flex: 1; } .areah .areax { color: var(--ink2); font-size: 16px; line-height: 1; } .areah button:hover { color: var(--copper-hi); }
+.area .chips { margin: 8px 0 4px; } .area .small { margin: 4px 0; }
