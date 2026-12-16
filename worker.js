@@ -5,6 +5,9 @@ const V = new URL(import.meta.url).searchParams.get('v') || '';
 let py = null, ключ = null, сторона = 0, работа = 0, карта_ид = null, натура_ключ = null;
 const шлю = (m, t) => self.postMessage(m, t || []);
 
+// смена 161 (№135): метка «не поднялся рабочий поток — можно дописать одним маляром здесь». Раньше это узнавали по словам «маляр» и
+// «планировщик» в тексте ошибки, а они есть и в путях питона: ошибка самого плана молча запускала письмо второй раз
+function запасной(e) { e.одним = true; return e; }
 async function старт() {
   шлю({ type: 'stage', stage: 'pyodide' });
   py = await loadPyodide({ indexURL: new URL('./pyodide/', import.meta.url).href });
@@ -107,11 +110,11 @@ function маляр(w) {
   в.onmessage = (ev) => {
     const d = ev.data;
     if (d.type === 'ready') м.да();
-    else if (d.type === 'error') { const e = new Error(d.message); м.нет(e); for (const [, p] of м.ждут) p.нет(e); м.ждут.clear(); if (м.беда) м.беда(e); }
+    else if (d.type === 'error') { const e = запасной(new Error(d.message)); м.нет(e); for (const [, p] of м.ждут) p.нет(e); м.ждут.clear(); if (м.беда) м.беда(e); }
     else if (d.type === 'tile' || d.type === 'prog') { м.n = d.n; if (м.на) м.на(d); }
     else if (м.ждут.has(d.id)) { const p = м.ждут.get(d.id); м.ждут.delete(d.id); p.да(d); }
   };
-  в.onerror = (e) => { const err = new Error('маляр ' + w + ': ' + String(e.message || e)); м.нет(err); for (const [, p] of м.ждут) p.нет(err); м.ждут.clear(); };
+  в.onerror = (e) => { const err = запасной(new Error('маляр ' + w + ': ' + String(e.message || e))); м.нет(err); for (const [, p] of м.ждут) p.нет(err); м.ждут.clear(); };
   м.спросить = (сообщение, передать) => new Promise((да, нет) => { const id = ++ид; м.ждут.set(id, { да, нет }); в.postMessage({ ...сообщение, id }, передать || []); });
   маляры[w] = м;
   return м;
@@ -223,10 +226,10 @@ function планировщик() {
     const d = ev.data;
     if (d.type === 'ready') п.да();
     else if (d.type === 'think') { if (п.на) п.на(d); }
-    else if (d.type === 'error') упал(new Error(d.message));
+    else if (d.type === 'error') упал(/Traceback|File "/.test(d.message) ? new Error(d.message) : запасной(new Error(d.message)));
     else { п.очередь.push(d); будить(); }
   };
-  в.onerror = (e) => упал(new Error('планировщик: ' + String(e.message || e)));
+  в.onerror = (e) => упал(запасной(new Error('планировщик: ' + String(e.message || e))));
   п.взять = async () => { for (;;) { if (п.беда) throw п.беда; if (п.очередь.length) return п.очередь.shift(); await new Promise(r => { п.ждёт = r; }); } };
   план_ = п;
   return п;
@@ -290,7 +293,7 @@ async function писать_умно(m, K) {
     шаг = await следующий();
   }
   if (пл) {                                              // план со сведениями стадий — назад, для итога
-    const д = await пл.взять(); if (д.type !== 'end') throw new Error('планировщик: нет конца плана');
+    const д = await пл.взять(); if (д.type !== 'end') throw запасной(new Error('планировщик: нет конца плана'));
     py.globals.get('_умно_вернули')(new Uint8Array(д.state)); пл.на = null;
   }
   let вышло = 0;
@@ -383,7 +386,7 @@ self.onmessage = async (ev) => {
       if (K > 1) {
         try { отв = await писать_умно(m, K); }
         catch (e) {
-          if (!/маляр|планировщик/.test(String(e && e.message))) throw e;
+          if (!(e && e.одним)) throw e;
           шлю({ type: 'note', job: m.job, message: String(e && e.message || e) });
           for (const м of маляры) if (м) м.в.terminate(); маляры.length = 0; py.globals.get('К').умно_бросить();
           if (план_) { план_.в.terminate(); план_ = null; }      // смена 115: планировщик тоже заново
@@ -398,7 +401,7 @@ self.onmessage = async (ev) => {
     if (K > 1 && py.globals.get('К').режим_письма(сторона_, m.d || 0) === 'масло') {
       try { ответ = await писать_маслом(m, K, сторона_); }
       catch (e) {
-        if (!/маляр/.test(String(e && e.message))) throw e;
+        if (!(e && e.одним)) throw e;
         шлю({ type: 'note', job: m.job, message: String(e && e.message || e) });
         запись = null;      // маляры не поднялись — пишем одним, здесь
         for (const м of маляры) if (м) м.в.terminate(); маляры.length = 0;

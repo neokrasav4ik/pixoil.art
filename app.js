@@ -46,6 +46,8 @@ function applyLang() {
   if (lastStatus) say(...lastStatus);
   spLang();
 }
+// смена 161 (№94): подсказка «?» на телефоне закрывается, как только тронули что-то другое (ползунок фокуса не берёт, и она висела поверх него)
+document.addEventListener('pointerdown', (e) => { const a = document.activeElement; if (a && a.classList.contains('tip') && a !== e.target) a.blur(); });
 document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => {
   setLang(b.dataset.lang);
   applyLang();

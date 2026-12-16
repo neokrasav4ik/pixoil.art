@@ -99,6 +99,9 @@ body:not(.sp-paint) .sp-only { display: none; }
 .lightsw input { width: 84px; margin: 0; accent-color: var(--copper); cursor: pointer; }
 .lightsw output { min-width: 3.2em; text-align: right; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .has-image.final-on .lightsw { display: inline-flex; }
+/* смена 161 (№85): панель лежит на картине — пока её не трогают, это один маленький значок, ползунок раскрывается под мышью, пальцем или с клавиатуры */
+.lightsw:not(:hover):not(:focus-within) { gap: 0; padding: 6px 8px; opacity: .75; }
+.lightsw:not(:hover):not(:focus-within) > :not(svg) { width: 0; min-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; }
 .has-image.map-on .fw { display: none; }
 /* шторка «фото / картина» */
 .cmp { position: absolute; inset: 0; z-index: 2; cursor: ew-resize; touch-action: none; user-select: none; }
@@ -287,6 +290,9 @@ body:not(.has-image) .thumbs { display: none; }
   .side { overflow: visible; }
   #view, #final, .mapwrap img, .stage:has(#spStages:not([hidden])) #view, .stage:has(#spStages:not([hidden])) #final { max-height: 78vh; }
   .foot { height: auto; padding: 10px 16px; }
+  /* смена 161 (№94): и на планшете «Писать» всегда под рукой, а не ниже картины */
+  body.has-image { padding-bottom: 72px; }
+  body.has-image #paint { position: fixed; left: 16px; right: 16px; bottom: 12px; width: auto; z-index: 25; box-shadow: 0 6px 24px rgba(0, 0, 0, .55); }
 }
 /* ── телефон: всё одной колонкой, «Писать» прижата к низу экрана ── */
 @media (max-width: 640px) {
@@ -295,10 +301,8 @@ body:not(.has-image) .thumbs { display: none; }
   .left { border-right: 0; }
   .stage { padding: 14px 10px; min-height: 46vh; }
   .side { padding: 18px 16px 22px; }
-  body.has-image { padding-bottom: 72px; }
-  body.has-image #paint { position: fixed; left: 12px; right: 12px; bottom: 12px; width: auto; z-index: 25; box-shadow: 0 6px 24px rgba(0, 0, 0, .55); }
+  body.has-image #paint { left: 12px; right: 12px; }
   .lightsw output { display: none; }
-  .lightsw input { width: 64px; }
   .cmpbtn, .lightsw { bottom: 8px; padding: 5px 9px; } .cmpbtn { left: 8px; } .lightsw { right: 8px; }
   .empty { padding: 28px 18px; }
   .empty .big { font-size: 26px; }
