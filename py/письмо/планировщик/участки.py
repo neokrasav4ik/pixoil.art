@@ -328,7 +328,7 @@ def _фактура(я, у, c, W, iy, ix, цель):
     kw0 = c.get('kw') or {}; рв0, рз0 = float(kw0.get('ровно') or 0.0), float(kw0.get('разбавитель') or 0.0); L = float(np.hypot(*np.diff(np.asarray(c['ctrl'], float)[:, :2], axis=0).T).sum()); мал = W * L <= ЖИДКО_ДО; лучший = None
     for д in (1.0, 0.6, 0.3, 0.0):
         kw = {и: v for и, v in kw0.items() if и not in ('ровно', 'разбавитель')}; нг = c.get('нагр')
-        рв = рв0 + ((0.4 if t > 0 else max(0.8, рв0)) - рв0) * a; рз = рз0 * (1.0 - д * a) if t > 0 else max(рз0, 0.35 * д * a)
+        рв = рв0 + ((0.0 if t > 0 else max(0.8, рв0)) - рв0) * a; рз = рз0 * (1.0 - д * a) if t > 0 else max(рз0, 0.35 * д * a)
         if t > 0 and isinstance(нг, (int, float)): нг = round(max(нг, min(П.ОХРАНА['нагрузка_макс'], нг * 1.3 ** (д * t))), 3)
         if c.get('вид') == 'кроющая' and рв > 0.02 and (мал or рв0): kw['ровно'] = round(рв, 2)
         if рз > 0.02 and (мал or рз0): kw['разбавитель'] = round(min(П.ОХРАНА['разбавитель_макс'], рз), 2)
