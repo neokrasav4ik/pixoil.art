@@ -2,7 +2,7 @@
 // стадиям, лента стадий (шаги 3а–4). Старое письмо — app.js; тексты — texts.js; сборка стиля «общее + отличия» — recipe.js.
 // Что нужно от страницы (состояние, статус, показ картины), app.js отдаёт через подключить() — без обратного импорта.
 import { собрать } from './recipe.js?v=75';
-import { подключитьУчастки, участкиПисьму, участкиИзФайла, участкиФото, участкиЯзык, участкиОбновить, новоеФото, предложено, грунтОтвет, участкиИтог, показать as участкиПоказать } from './areas.js?v=75';
+import { подключитьУчастки, участкиПисьму, участкиИзФайла, участкиФото, участкиЯзык, участкиОбновить, новоеФото, предложено, предложеноХод, грунтОтвет, участкиИтог, показать as участкиПоказать } from './areas.js?v=75';
 const $ = (id) => document.getElementById(id);
 let V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView;
 export function подключить(о) { ({ V, st, tIn, L, spName, addLabels, язык, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView } = о);
@@ -38,7 +38,7 @@ function spSync() {
 }
 // смена 55: карты анализа (слои) свёрнуты под «Карты анализа»
 function spMapVis(on) { $('spMap').hidden = !on; }
-function spKill() { if (sp.worker) { sp.worker.terminate(); sp.worker = null; } }
+function spKill() { if (sp.worker) { sp.worker.terminate(); sp.worker = null; } if (sp.suggest) { sp.suggest = false; предложено(null); } }
 function spOff() {
   sp.on = false; spKill(); sp.job++; sp.state = 'off'; sp.info = null; sp.layers = {}; sp.ids = null; sp.map = null; sp.forImage = -1;
   spShow('off'); spMapVis(false); if (!spPixel()) spNote(null); участкиПоказать(false);
@@ -48,7 +48,7 @@ function spWorker() {
   if (sp.worker) return sp.worker;
   const w = new Worker('analyzer.js?v=' + V, { type: 'module' });
   w.onmessage = (e) => { if (w === sp.worker) spMsg(e.data); };
-  w.onerror = (e) => { if (w === sp.worker) spFail(String(e.message || e)); };
+  w.onerror = (e) => { if (w !== sp.worker) return; if (sp.suggest && sp.state === 'ready') { spKill(); предложено([], true); } else spFail(String(e.message || e)); };
   sp.worker = w; return w;
 }
 function spFail(text) { spKill(); sp.state = 'error'; spNote('sp_fail', [], null, String(text).slice(0, 300)); }
@@ -65,6 +65,8 @@ async function spStart() {
   spWorker().postMessage({ cmd: 'analyze', job, image: img, fallback: fb, debug: !!window.__pixoilDebug }, [img, fb]);
 }
 function spMsg(m) {
+  if (m.type === 'sstage') { if (m.imageId === st.imageId) предложеноХод(m.frac); return; }
+  if (m.type === 'suggested') { spSuggested(m); return; }
   if (m.job !== sp.job) return;
   if (m.type === 'astage') {
     if (m.stage === 'weights') spNote('sp_weights', [m.mb], m.frac);
@@ -159,13 +161,16 @@ function spStages(going) {
     t.textContent = (st.stages.length + 1) + '. ' + L('spStopFig', st.stopN); c.appendChild(t); c.appendChild(b); f.appendChild(im); f.appendChild(c); p.appendChild(f);
   }
 }
-// шаг 7б: «Предложить» — что живописец мог бы не писать; считает воркер письма по карте и фото, письма не запускает
-function spSuggest() {
+// шаг 7б: «Что не писать?» — считает поток анализа (у него сети), письма не запускает. После письма этот поток отпущен: он поднимается
+// заново, поэтому картинка и карта идут с просьбой
+async function spSuggest() {
   if (!spSmart() || st.busy) { предложено([], true); return; }
-  const m = { cmd: 'suggest', imageId: st.imageId, mapId: sp.mapId };
-  if (st.sentImageTo !== st.worker) { предложено([], true); return; }
-  if (sp.sentMapTo !== st.worker || sp.sentMapId !== sp.mapId) { m.map = { npz: sp.map.npz.slice(0), json: sp.map.json.slice(0) }; sp.sentMapTo = st.worker; sp.sentMapId = sp.mapId; }
-  st.worker.postMessage(m);
+  const id = st.imageId; let file = null;
+  try { if (st.file && st.file.size < 60e6) file = await st.file.arrayBuffer(); } catch (e) { file = null; }
+  if (id !== st.imageId) return;
+  if (!spSmart() || st.busy) { предложено(null); return; }
+  const fb = st.image.slice(0), img = file || fb.slice(0), map = { npz: sp.map.npz.slice(0), json: sp.map.json.slice(0) };
+  sp.suggest = true; spWorker().postMessage({ cmd: 'suggest', imageId: id, budget: spBudget(), image: img, fallback: fb, map }, [img, fb, map.npz, map.json]);
 }
 // смена 144: место «оставить грунт» — где грунт годится, до письма
 function spPassportGround() { const уч = (участкиПисьму() || []).filter(q => q['приём'] !== 'край' && q['приём'] !== 'фактура' && q['приём'] !== 'ход').map(q => q['приём'] === 'грунт' ? { ...q, 'значение': 1 } : q); return JSON.stringify({ 'рецепт': sp.recipe, 'ручки': sp.knobs, 'участки': уч }); }
@@ -176,7 +181,7 @@ function spGround(key) {
   st.worker.postMessage(m); return true;
 }
 function spGroundFit(m) { if (m.imageId === st.imageId) грунтОтвет(m.key, m.items); }
-function spSuggested(m) { if (m.imageId === st.imageId) предложено(m.items || [], m.message); }
+function spSuggested(m) { sp.suggest = false; sp.suggestT = m.T; if (m.imageId === st.imageId) предложено(m.items || [], m.message); }
 function spNewImage() { новоеФото(); участкиФото($('src').src); spDecision(null); if (sp.on) { spKill(); sp.state = 'off'; sp.forImage = -1; sp.info = null; sp.layers = {}; spShow('off'); spMapVis(false); spStart(); } }
 // перед письмом поток анализа отпускается: память сетей и его Python свободны, слои и карта остаются у страницы
 function spBeforePaint() { участкиПоказать(false); for (const s of st.stages) if (s.url) URL.revokeObjectURL(s.url); $('spStages').hidden = true; if (sp.worker) { spKill(); sp.job++; if (sp.state === 'loading') { sp.state = 'off'; sp.forImage = -1; spNote('sp_paused'); } } spShow('off'); spMapVis(false); }      // слои на время письма убраны
@@ -389,4 +394,4 @@ function opAfter(i) { $('opOut').textContent = i && i['опыт'] ? JSON.stringi
 $('opOn').addEventListener('change', () => { op.on = $('opOn').checked; $('opBody').hidden = !op.on; if (op.on) opLoad(); spChanged(); });
 $('opPick').addEventListener('change', () => { op.name = $('opPick').value; opDraw(); spChanged(); });
 
-export { spSuggested, spGroundFit, spDecision, opPayload, opAfter, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck };
+export { spGroundFit, spDecision, opPayload, opAfter, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck };

@@ -164,8 +164,10 @@ export function участкиИтог(инфо) {
   const пусто_ = [...new Set(у.список.filter(q => действует(q) && СЧЁТ[q.приём]).map(q => q.приём))].filter(k => !СЧЁТ[k].some(v => с[v] > 0));
   у.слова = пусто_.length ? ['ar_idle', пусто_] : null; рисуй();
 }
-export function предложено(сп, беда) {
+export function предложеноХод(доля) { if (у.ждёт) { у.слова = ['ar_think', Math.round(100 * доля)]; $('areaNote').textContent = L(...у.слова); } }
+export function предложено(сп, беда) {          // сп = null — поиск прервали (началось письмо, выключили художника)
   if (!у.ждёт) return; у.ждёт = false;
+  if (!сп) { у.слова = null; рисуй(); return; }
   if (беда) { у.слова = ['ar_fail']; рисуй(); return; }
   у.список = у.список.filter(q => !пусто(q)); const было = у.список.length;
   for (const q of сп) { const a = вСетку(изСерий(q['ряд'], q.w, q.h), q.w, q.h); if (a.some(v => v)) Object.assign(добавить(a, 'убрать'), { имя: [q['слова'], q['слова_en']], выкл: true }); }

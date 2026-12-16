@@ -341,14 +341,6 @@ self.onmessage = async (ev) => {
     } catch (e) { шлю({ type: 'error', where: 'blend', job: m.job, message: String(e && e.message || e) }); }
     return;
   }
-  if (m.cmd === 'suggest') {                                     // шаг 7б, «Предложить»: что можно не писать (убрать.предложить) — только по кнопке
-    try {
-      await готов;
-      if (m.map) { py.globals.get('_умно_карта')(new Uint8Array(m.map.npz), new Uint8Array(m.map.json)); карта_ид = m.mapId; }
-      шлю({ type: 'suggested', imageId: m.imageId, items: JSON.parse(py.globals.get('К').умно_предложить()) });
-    } catch (e) { шлю({ type: 'suggested', imageId: m.imageId, items: [], message: String(e && e.message || e).slice(0, 300) }); }
-    return;
-  }
   if (m.cmd === 'ground') {                                      // смена 144: где в месте «оставить грунт» он и правда годится — показать на фото до письма
     try {
       await готов;

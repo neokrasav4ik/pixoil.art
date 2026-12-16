@@ -99,5 +99,52 @@ def сырьё_байтами():
     б = io.BytesIO(); np.savez_compressed(б, rgb=_с['rgb'], **_с['сырьё']); return б.getvalue()
 
 
+# ---------- «Что не писать?» (шаг 7б): те же сети ещё раз, по четырём плиткам кадра; считает лишнее.предложить ----------
+ПЛИТОЧНЫЕ = {'глубина': 4, 'сцена': 4, 'человек': 4, 'предмет': 0}          # сколько плиток смотрит сеть; номер −1 — весь кадр
+
+
+def есть(): return 'im' in _с
+
+
+def плитки_нужны(имя):
+    """каких ответов этой сети ещё нет: весь кадр мог посчитать анализ."""
+    п = _с.setdefault('плитки', {}); out = [i for i in range(ПЛИТОЧНЫЕ[имя]) if (имя, i) not in п]
+    return ([-1] if имя in ('глубина', 'предмет') and имя not in _с['сырьё'] else []) + out
+
+
+def _плитка(i):
+    import лишнее as ЛШ
+    W, H = _с['im'].size
+    if i < 0: return _с['im']
+    a, b, c, d = ЛШ.ПЛИТКИ[i]; return _с['im'].crop((round(a * W), round(b * H), round(c * W), round(d * H)))
+
+
+def плитка_вход(имя, i):
+    x = С.вход(_плитка(int(i)), имя); return x.tobytes(), list(x.shape)
+
+
+def плитка_принять(имя, i, ответы, размеры):
+    ys = [np.frombuffer(bytes(y), np.float32).reshape([int(v) for v in р]) for y, р in zip(ответы, размеры)]; i = int(i)
+    if i < 0: _с['сырьё'][имя] = С.выход(имя, ys[0], _с['im'].size)
+    elif имя == 'глубина': _с['плитки'][имя, i] = ys[1][0, 1:].reshape(37, 37, -1).astype(np.float16)          # вид кусочков; сама глубина плитки не нужна
+    else: _с['плитки'][имя, i] = С.выход(имя, ys[0], _плитка(i).size)
+
+
+def предложить(npz, js, бюджет):
+    """Находки для страницы: [{вид, слова, слова_en, сила, w, h, ряд}] — маски сериями в долях кадра, как у участков страницы."""
+    import лишнее as ЛШ
+    t = time.time(); к = _с.get('карта')
+    if к is None and npz is not None:
+        п = '/tmp/_карта_страницы'; open(п + '.npz', 'wb').write(bytes(npz)); open(п + '.json', 'wb').write(bytes(js)); к = К.загрузить(п)
+    rgb = _с.get('rgb')
+    if rgb is None: W, H = _с['im'].size; k = СТОРОНА / max(W, H); rgb = np.asarray(_с['im'].resize((round(W * k), round(H * k)), Image.LANCZOS))
+    п = _с['плитки']; св = lambda и: [п[и, i] for i in range(4)]; з = np.load(os.path.join(ТУТ, '..', 'письмо', 'вещи.npz')); данные = {k: з[k].astype(np.float32) for k in з.files}
+    out = []; H, W = rgb.shape[:2]; k = 512.0 / max(W, H); w, h = max(1, int(round(W * k))), max(1, int(round(H * k)))
+    for q in ЛШ.предложить(rgb, dict(глубина=_с['сырьё']['глубина'], предмет=_с['сырьё']['предмет'], токены=св('глубина'), сцена=св('сцена'), человек=св('человек')), данные, к, float(бюджет)):
+        м = np.asarray(Image.fromarray(q['место'].astype(np.uint8) * 255).resize((w, h), Image.BOX)).ravel() > 40
+        гр = np.nonzero(np.diff(м))[0] + 1; ряд = np.diff(np.r_[0, гр, len(м)]).tolist(); out.append(dict(вид='вещь', сила=q['сила'], слова=q['слова'], слова_en=q['слова_en'], w=w, h=h, ряд=[0] + ряд if м[0] else ряд))
+    _с['времена']['вещи'] = round(time.time() - t, 2); return out
+
+
 def отпустить():
     _с.clear()

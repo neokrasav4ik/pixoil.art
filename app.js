@@ -21,7 +21,7 @@ const st = {
 
 // тексты RU/EN — texts.js; «умный художник» — smart.js (получает от страницы то, что ему нужно, через подключить)
 import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=75';
-import { подключить, spSuggested, spGroundFit, spDecision, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=75';
+import { подключить, spGroundFit, spDecision, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=75';
 подключить({ V, st, tIn, L, spName, addLabels, язык: () => lang, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView });
 
 // смена 55: режим «умный художник» на странице (галочка включена, письмо не пиксельное) — без следов старого письма:
@@ -137,7 +137,6 @@ function onMsg(w, m) {
       say('sp_stage', [m.name, st.lastN || 0, secs()], null);
       break;
     case 'ground': spGroundFit(m); break;      // смена 144: где в месте годится грунт
-    case 'suggested': spSuggested(m); break;      // шаг 7б: «Что не писать?»
     case 'natura': {            // смена 55: фото на холсте письма (для поля до письма и шторки)
       if (m.key !== st.imageId) break;
       const c = document.createElement('canvas'); c.width = m.w; c.height = m.h; c.className = 'cmpnat';
