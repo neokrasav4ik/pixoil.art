@@ -1,5 +1,5 @@
 // pixoil.art — страница: картинка → раскладка → письмо маслом, всё в Web Worker (worker.js).
-const V = '77';
+const V = '80';
 const $ = (id) => document.getElementById(id);
 $('ver').textContent = 'v' + V;      // версия сайта на странице: видно, свежая ли вкладка
 const view = $('view'), ctx = view.getContext('2d');
@@ -20,8 +20,8 @@ const st = {
 
 
 // тексты RU/EN — texts.js; «умный художник» — smart.js (получает от страницы то, что ему нужно, через подключить)
-import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=77';
-import { подключить, spGroundFit, spDecision, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=77';
+import { lang, setLang, L, spName, addLabels, SP_CHIPS } from './texts.js?v=80';
+import { подключить, spGroundFit, spDecision, opPayload, opAfter, sp, spLang, spSync, spStages, spAfterPaint, spNote, spSmart, spBeforePaint, spBudget, spPassport, spNewImage, spReset, spFileTag, spCheck } from './smart.js?v=80';
 подключить({ V, st, tIn, L, spName, addLabels, язык: () => lang, SP_CHIPS, say, markStale, hasPainting, showFinal, download, smartView });
 
 // смена 55: режим «умный художник» на странице (галочка включена, письмо не пиксельное) — без следов старого письма:
@@ -46,6 +46,8 @@ function applyLang() {
   if (lastStatus) say(...lastStatus);
   spLang();
 }
+// смена 161 (№94): подсказка «?» на телефоне закрывается, как только тронули что-то другое (ползунок фокуса не берёт, и она висела поверх него)
+document.addEventListener('pointerdown', (e) => { const a = document.activeElement; if (a && a.classList.contains('tip') && a !== e.target) a.blur(); });
 document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => {
   setLang(b.dataset.lang);
   applyLang();

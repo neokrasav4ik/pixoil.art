@@ -16,6 +16,7 @@ import heapq
 import numpy as np
 from scipy import ndimage as ndi
 from ..оценка import оклаб
+from ..помощники import в_лин
 
 
 def _h(лс, Wк, нг):
@@ -49,6 +50,11 @@ def положить(я, лс):
     ст = dict(лс['стадия']); n_до = int(round(float(лс['доля_бюджета']) * я.бюджет)); нужда_до = float(лс.get('доля_нужды', 1.0))
     if n_до <= 0 or нужда_до <= 0: return 0
     Hп, Wп = я._холст_план.shape[:2]; ш = 4; пр = лс['профиль']; κ = float(пр['κ'])
+    вз = getattr(я, '_взгляд', None)
+    if вз is not None:          # №140: средний цвет клетки 4 px настоящего холста, в линейном свете
+        X = np.pad(в_лин(np.asarray(вз)[..., :3]), ((0, max(0, Hп * ш - вз.shape[0])), (0, max(0, Wп * ш - вз.shape[1])), (0, 0)), mode='edge')[:Hп * ш, :Wп * ш]
+        я._холст_план[:] = X.reshape(Hп, ш, Wп, ш, 3).mean((1, 3)).astype(np.float32)
+    я._натура_план(); Б, НБ, НБn = я._блок, я._блок_нат, я._блок_n; вес_д = float(лс.get('издалека', 0.0))
     нат = я.цвет_лин[::ш, ::ш][:Hп, :Wп].astype(np.float64)
     if нат.shape[:2] != (Hп, Wп): нат = np.pad(нат, ((0, Hп - нат.shape[0]), (0, Wп - нат.shape[1]), (0, 0)), mode='edge')
     нат = np.clip(нат, 1e-4, 1.0); нат_ok = оклаб(нат.reshape(-1, 3).astype(np.float32)).reshape(Hп, Wп, 3)
@@ -83,6 +89,11 @@ def положить(я, лс):
                     после = под * c[None] ** a_[:, None]
                     dE1 = np.sqrt(((оклаб(после.astype(np.float32)) - нат_ok[ys, xs]) ** 2).sum(-1))
                     выиг = float((dE0 - dE1).sum()) * ш * ш / 16.0
+                    if вес_д > 0 and (лучший is None or выиг > 0):          # №140: и издалека — средний цвет блоков под следом (как оценка.выигрыш)
+                        u, инв = np.unique((ys // Б) * 100000 + xs // Б, return_inverse=True); by, bx = u // 100000, u % 100000; nб = НБn[by, bx][:, None]
+                        с0 = np.stack([х[a * Б:(a + 1) * Б, b * Б:(b + 1) * Б].reshape(-1, 3).sum(0) for a, b in zip(by, bx)]) / nб
+                        с1 = с0 + np.stack([np.bincount(инв, (после - под)[:, j], len(u)) for j in range(3)], 1) / nб; т = НБ[by, bx]
+                        выиг += вес_д * float(((np.linalg.norm(оклаб(с0.astype(np.float32)) - т, axis=1) - np.linalg.norm(оклаб(с1.astype(np.float32)) - т, axis=1)) * nб[:, 0]).sum())
                     if лучший is None or выиг > лучший[0]: лучший = (выиг, P, float(Wк), c, нг, (ys, xs, после), ждёт)
         return лучший          # лучший ход места; если он ложится на сырую плёнку — место ждёт следующего прохода, а не берёт кисть поуже
     # смена 122: сколько лессировать — от нужды, а не числом ходов: ручка задаёт, какую долю мест «холст светлее натуры»
