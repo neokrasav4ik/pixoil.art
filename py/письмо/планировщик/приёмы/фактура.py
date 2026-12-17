@@ -75,7 +75,7 @@ def места(я, ч):
     ответ = []; обл = _щели(я, ч, я.растр['области'][::q, ::q]); лм = я.маска_лиц(); лм = None if лм is None else лм[::q, ::q]
     for мат, р in ч['материалы'].items():
         план = р.get('план'); г = _гр(ч, р)
-        сл = {i: _сила(dict(ч, сила=г['сила']), о.get('уверенность') or 0.0) * float(р.get('сила', 1.0)) for i, о in я.единицы['области'].items() if о.get('материал') == р.get('мат', мат) and (план is None or план[0] <= float(о.get('план') or 0.0) < план[1])}
+        сл = {i: _сила(dict(ч, сила=г['сила']), max(float(р.get('уверенность', 0.0)), float(о.get('уверенность') or 0.0))) * float(р.get('сила', 1.0)) for i, о in я.единицы['области'].items() if о.get('материал') == р.get('мат', мат) and (план is None or план[0] <= float(о.get('план') or 0.0) < план[1])}
         сл = {i: v for i, v in сл.items() if v > 0}
         if not сл: continue
         т = np.zeros(int(max(int(обл.max()), max(сл))) + 1, np.float32); т[list(сл)] = list(сл.values()); S = т[обл]
@@ -252,12 +252,14 @@ def _полоса(P, r, H, W):
     """клетки в r от ломаной P: (ys, xs, d — расстояние, t — сторона поперёк хода −r…r: минус — слева по ходу на экране)."""
     x0 = max(0, int(P[:, 0].min() - r - 1)); x1 = min(W, int(P[:, 0].max() + r + 2)); y0 = max(0, int(P[:, 1].min() - r - 1)); y1 = min(H, int(P[:, 1].max() + r + 2))
     if x1 <= x0 or y1 <= y0: return None
-    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32); yy += 0.5; xx += 0.5; д = np.full(yy.shape, 1e9, np.float32); t = np.zeros(yy.shape, np.float32)
-    for a, b in zip(P[:-1], P[1:]):
+    xx = np.arange(x0, x1).astype(np.float32) + np.float32(0.5); yy = (np.arange(y0, y1).astype(np.float32) + np.float32(0.5))[:, None]; вид = np.result_type(xx[:1] * np.float64(1.0), np.float32); д = np.full((y1 - y0, x1 - x0), 1e9, вид); t = np.zeros(д.shape, вид)
+    for a, b in zip(P[:-1], P[1:]):          # смена 178 (№190): звено меряет только клетки у себя, а не всю рамку хода: дальше r оно всё равно никого не берёт, ответ тот же до бита
         ab = b - a; l2 = float(ab @ ab)
         if l2 < 1e-9: continue
-        u = np.clip(((xx - a[0]) * ab[0] + (yy - a[1]) * ab[1]) / l2, 0.0, 1.0); ex, ey = xx - a[0] - u * ab[0], yy - a[1] - u * ab[1]; d2 = ex * ex + ey * ey
-        м = d2 < д; д = np.where(м, d2, д); t = np.where(м, (ab[0] * ey - ab[1] * ex) / math.sqrt(l2), t)
+        с = (slice(max(0, int(min(a[1], b[1]) - r - 2) - y0), max(0, int(max(a[1], b[1]) + r + 3) - y0)), slice(max(0, int(min(a[0], b[0]) - r - 2) - x0), max(0, int(max(a[0], b[0]) + r + 3) - x0))); x, y = xx[с[1]], yy[с[0]]
+        if not x.size or not y.size: continue
+        u = np.minimum(np.maximum(((x - a[0]) * ab[0] + (y - a[1]) * ab[1]) / l2, 0.0), 1.0); ex, ey = x - a[0] - u * ab[0], y - a[1] - u * ab[1]; d2 = ex * ex + ey * ey
+        м = d2 < д[с]; д[с] = np.where(м, d2, д[с]); t[с] = np.where(м, (ab[0] * ey - ab[1] * ex) / math.sqrt(l2), t[с])
     м = д <= r * r; ys, xs = np.nonzero(м); return ys + y0, xs + x0, np.sqrt(д[м]), t[м]
 
 
@@ -415,7 +417,7 @@ def _примерить(я, ч, л, у, y, x):
     """лучший ход из этой точки: по очереди поворот к потоку, ширина, длина, тон — (выигрыш, путь, кисть, краски, числа тона,
     свет ли, цвет, клетки ys, xs)."""
     ур, ст, w, W, θ, Tσ = у['ур'], у['ст'], у['w'], у['W'], у['θ'], у['T']; М, C, Tм = л['М'], л['C'], л['Tм']; H, Wd = М.shape; y0, x0 = л['окно'][:2]; Hп, Wп = я._холст_план.shape[:2]; доп = float(ур['допуск'])
-    дл = [float(v) for v in ур['длины_в_W']]; кш = sorted([float(v) for v in ур['ширины']], key=lambda v: abs(v - 1.0)); полосы = [int(v) for v in ур.get('полос', [1])]; пути = {}
+    дл = [float(v) for v in ур['длины_в_W']]; кш = sorted([float(v) for v in ур['ширины']], key=lambda v: abs(v - 1.0)); полосы = [int(v) for v in ур.get('полос', [1])]; пути = у.setdefault('пути', {}).setdefault((y, x), {})          # смена 178 (№190): путь зависит от натуры, а не от холста, — при новой примерке той же точки он тот же
 
     def путь(пов, Lк):
         if пов not in пути: P = _вести(θ, М, Tσ, x + 0.5, y + 0.5, math.radians(float(пов)), max(1.0, 0.35 * w), дл[-1] * w, доп); пути[пов] = (P, float(np.hypot(*np.diff(P, axis=0).T).sum()) if len(P) > 1 else 0.0)
