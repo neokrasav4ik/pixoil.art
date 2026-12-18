@@ -104,6 +104,23 @@ def отдано(я, ст, группа=None):
     return м
 
 
+def листва(я, ч):
+    """где на малом бюджете края и детали не пишут (смена 179, №194): листва, цветы, трава — край там у каждого листа, и ход, отданный
+    ему, ложится отдельным кирпичиком. `листва`: материалы, бюджет [здесь — всё, здесь — ничего] (по логарифму, кусками величиной с
+    кисть), силуэт — сколько кисти у границы места оставить краям."""
+    р = ч.get('листва')
+    if not р: return None
+    if '_листва' in я.__dict__: return я._листва
+    b0, b1 = [float(v) for v in р['бюджет']]; к = float(np.clip(math.log(b1 / max(1.0, я.бюджет)) / math.log(b1 / b0), 0.0, 1.0)); я._листва = None
+    if к <= 0 or этюд(я, ч): return None
+    м = np.zeros((я.H, я.W), bool); общ = _кисть_общая(я); ш = max(4, int(round(общ / q))); h, w = -(-я.H // q), -(-я.W // q); шум = np.kron(np.random.default_rng([я.сид0, 8179]).random((-(-h // ш), -(-w // ш))), np.ones((ш, ш)))[:h, :w]; М = np.zeros((h, w), bool)
+    for л in места(я, ч):
+        if л['р'].get('мат', л['мат']) in р['материалы']: y0, x0, y1, x1 = л['окно']; М[y0:y1, x0:x1] |= л['М']
+    if not М.any(): return None
+    с = float(р.get('силуэт', 0.0)) * общ / q; М = (ndi.distance_transform_edt(np.pad(М, 1, mode='edge'))[1:-1, 1:-1] > с) if с > 0 else М
+    я._листва = np.kron(М & (шум < к), np.ones((q, q), bool))[:я.H, :я.W]; return я._листва
+
+
 def нутро_широких(я, ч):
     """места, которые человек просит писать широкой кистью, без полосы вдоль силуэта (0,25 кисти); None — кисть своя или тоньше."""
     ш = float(ч.get('шире', 1.0))
@@ -205,6 +222,27 @@ def _плоскости(я, ч, л):
     М = л['М']; iy, ix = ndi.distance_transform_edt(~М, return_distances=False, return_indices=True); T = л['T'][iy, ix]; к = max(1, int(п // 4)); р = int(round(2 * п / к)) | 1          # вне места — цвет ближайшей его клетки; крупное окно — на разреженной сетке
     м = np.stack([ndi.median_filter(T[::к, ::к, c], size=р, mode='nearest') for c in range(3)], -1); м = np.kron(м, np.ones((к, к, 1), np.float32))[:М.shape[0], :М.shape[1]]
     return np.where(М[..., None], м, л['T']).astype(np.float32)
+
+
+def _тона(я, л, T):
+    """листва на малом бюджете — несколько слитных масс: небо в просвете, свет, полутон, тень (смена 179, №194). Среднее по кисти из листа
+    и неба — серое, ни то ни другое; живописец, прищурясь, относит место к той массе, которой там больше, и пишет её цветом. `тона`:
+    число масс, окно — щур в долях кисти, рядом — на сколько кистей вокруг берётся цвет массы, бюджет [здесь — вполне, здесь — нет]."""
+    р = л['р'].get('тона')
+    if not р: return T
+    b0, b1 = [float(v) for v in р['бюджет']]; к = float(np.clip(math.log(b1 / max(1.0, я.бюджет)) / math.log(b1 / b0), 0.0, 1.0)); М = л['М']; n = int(р['число'])
+    if к <= 0 or int(М.sum()) < 50 * n: return T
+    w = _W(я, dict(л, шире=1.0), л['р']['уровни'][0]) / q; S = _гл(T, М, 1.0); X = S[М]; X = X[:: max(1, len(X) // 20000)]
+    Ц = X[np.argsort(X[:, 0])][((np.arange(n) + 0.5) / n * len(X)).astype(int)].astype(np.float64)
+    for _ in range(12):
+        б = ((X[:, None] - Ц[None]) ** 2).sum(-1).argmin(1)
+        for j in range(n):
+            if (б == j).any(): Ц[j] = X[б == j].mean(0)
+    б = np.stack([((S - c) ** 2).sum(-1) for c in Ц], -1).argmin(-1); луч = np.full(М.shape, -1.0, np.float32); о = T.copy()
+    for j in range(n):
+        в = ((б == j) & М).astype(np.float32); доля = ndi.gaussian_filter(в, float(р['окно']) * w, mode='nearest'); σ = float(р['рядом']) * w; вш = ndi.gaussian_filter(в, σ, mode='nearest')
+        цв = np.stack([ndi.gaussian_filter(T[..., c] * в, σ, mode='nearest') for c in range(3)], -1) / np.maximum(вш, 1e-5)[..., None]; м = (доля > луч) & (вш > 1e-4); луч[м] = доля[м]; о[м] = цв[м]
+    return np.where(М[..., None], T + к * (о - T), T).astype(np.float32)
 
 
 def _поток(T, М, W, ч, р=None):
@@ -386,7 +424,7 @@ def _натура(я, ч, л):
     yy, xx = np.mgrid[y0:y1, x0:x1] * q; вз = getattr(я, '_взгляд', None)
     if вз is not None: вз = np.asarray(вз); C = оклаб(в_лин(вз[np.minimum(yy, вз.shape[0] - 1), np.minimum(xx, вз.shape[1] - 1)]).reshape(-1, 3)).reshape(H, Wd, 3)
     else: C = оклаб(я._холст_план[np.minimum(yy // 4, я._холст_план.shape[0] - 1), np.minimum(xx // 4, я._холст_план.shape[1] - 1)].reshape(-1, 3)).reshape(H, Wd, 3)
-    л['Tп'] = _плоскости(я, ч, л)          # широкой кисти — натура крупнее, иначе ход рвётся о каждую складку, а мера зовёт обратно мелочь
+    л['Tп'] = _тона(я, л, _плоскости(я, ч, л))          # широкой кисти — натура крупнее, иначе ход рвётся о каждую складку, а мера зовёт обратно мелочь
     л['C'] = C.astype(np.float32); л['Tм'] = np.where(л['М'][..., None], _гл(л['Tп'], л['М'], float(ч['мера_px']) / q), T).astype(np.float32)          # мера у всех уровней одна — иначе кисти не сравнить
     о = я.отдано_фактурам(); л['отдано'] = л['М'] if о is None else л['М'] & np.pad(о[y0 * q:y1 * q:q, x0 * q:x1 * q:q], ((0, max(0, H - о[y0 * q:y1 * q:q].shape[0])), (0, max(0, Wd - о[:, x0 * q:x1 * q:q].shape[1]))))[:H, :Wd]
 
