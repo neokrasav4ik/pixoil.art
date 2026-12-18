@@ -330,3 +330,4 @@ body:not(.has-image) .thumbs { display: none; }
 .areah button { background: none; border: 0; padding: 2px; color: var(--ink); font: inherit; font-size: 13.5px; cursor: pointer; text-align: left; }
 .areah .arean { flex: 1; } .areah .areax { color: var(--ink2); font-size: 16px; line-height: 1; } .areah button:hover { color: var(--copper-hi); }
 .area .chips { margin: 8px 0 4px; } .area .small { margin: 4px 0; }
+.spfix select { font-size: 13px; margin: 0 4px; } body.map-on #mapwrap { cursor: pointer; }

@@ -17,7 +17,7 @@ const SP_COL = { 'не знаю': '#969696', 'лицо': '#ff9682', 'кожа': 
   'гладкое': '#96c8ff', 'плавный спад': '#be96ff', 'полосатое': '#ffc850', 'зернистое': '#96d282', 'пёстрое': '#ff78a0' };
 // смена 70: слоя «главное» нет (Den 08.12 11:37 «на картине не бывает неглавного») — ни показа, ни щелчка «указать главное»
 const SP_LAYERS = ['области', 'крупные', 'план', 'массы', 'уверенность', 'направления', 'нейтрально'];
-export const sp = { on: false, worker: null, job: 0, state: 'off', forImage: -1, info: null, layers: {}, ids: null, map: null, mapId: 0, mapN: 0, sentMapTo: null, sentMapId: 0, layer: 'off', note: null, t0: 0 };
+export const sp = { on: false, worker: null, job: 0, state: 'off', forImage: -1, info: null, layers: {}, ids: null, map: null, mapId: 0, mapN: 0, sentMapTo: null, sentMapId: 0, layer: 'off', note: null, t0: 0, fix: [], fixSel: 0, mats: null, mapId0: -1 };
 const spBox = $('sp');
 
 function spPixel() { return !!st.mode && st.mode !== 'масло' && +tIn.value < 0.3; }     // пиксельное письмо: крупная клетка и мазок «по клеткам»
@@ -40,7 +40,7 @@ function spSync() {
 function spMapVis(on) { $('spMap').hidden = !on; }
 function spKill() { if (sp.worker) { sp.worker.terminate(); sp.worker = null; } if (sp.suggest) { sp.suggest = false; предложено(null); } }
 function spOff() {
-  sp.on = false; spKill(); sp.job++; sp.state = 'off'; sp.info = null; sp.layers = {}; sp.ids = null; sp.map = null; sp.forImage = -1;
+  sp.on = false; spKill(); sp.job++; sp.fix = []; sp.fixSel = 0; sp.mats = null; sp.state = 'off'; sp.info = null; sp.layers = {}; sp.ids = null; sp.map = null; sp.forImage = -1;
   spShow('off'); spMapVis(false); if (!spPixel()) spNote(null); участкиПоказать(false);
   window.__pixoilMap = null; spControls();
 }
@@ -73,7 +73,7 @@ function spMsg(m) {
     else if (m.stage === 'net') spNote('sp_net', [spName(m.net)], 0.1 + 0.6 * m.frac);
     else spNote('sp_' + m.stage, [], m.stage === 'map' ? 0.75 : m.stage === 'faces' ? 0.7 : null);
   } else if (m.type === 'amap') {
-    sp.info = m.info; Object.assign(sp.layers, m.layers); sp.ids = { a: new Uint16Array(m.ids.buf), w: m.ids.w, h: m.ids.h }; sp.map = m.map; sp.mapId = ++sp.mapN; sp.state = 'ready'; участкиОбновить();
+    sp.info = m.info; Object.assign(sp.layers, m.layers); sp.ids = { a: new Uint16Array(m.ids.buf), w: m.ids.w, h: m.ids.h }; sp.map = m.map; sp.mats = null; if (sp.mapId0 !== st.imageId) { sp.fix = []; sp.fixSel = 0; sp.mapId0 = st.imageId; } sp.mapId = ++sp.mapN; sp.state = 'ready'; участкиОбновить();
     window.__pixoilMap = { info: sp.info, map: sp.map, layers: sp.layers };       // для проверок: карта сайта против карты стенда
     spMapVis(!st.busy); spNote(null); spPanel(); spShow(sp.layer);
   } else if (m.type === 'atime') { sp.T = m.T; sp.netBytes = m.net_bytes; window.__pixoilMapTime = { T: m.T, net_bytes: m.net_bytes }; spPanel(); }
@@ -118,7 +118,7 @@ function spShow(k) {
   sp.layer = k; document.body.classList.toggle('map-on', k !== 'off');
   document.querySelectorAll('#spLayers button').forEach((b, n) => b.classList.toggle('on', ['off', ...SP_LAYERS][n] === k));
   $('mapread').textContent = '';
-  if (k === 'off') { spLegend(); return; }
+  spFixShow(); if (k === 'off') { spLegend(); return; }
   const img = $('mapimg'); if (img.src) URL.revokeObjectURL(img.src);
   img.src = URL.createObjectURL(new Blob([sp.layers[k]], { type: 'image/png' }));
   spLegend();
@@ -127,8 +127,28 @@ function spAt(e) { const b = $('mapimg').getBoundingClientRect(); return [Math.m
 $('mapwrap').addEventListener('mousemove', (e) => {
   if (!sp.ids || !sp.info) return;
   const [x, y] = spAt(e), id = sp.ids.a[Math.min(sp.ids.h - 1, Math.floor(y * sp.ids.h)) * sp.ids.w + Math.min(sp.ids.w - 1, Math.floor(x * sp.ids.w))];
-  const o = sp.info['области'].find(q => q.id === id); if (o) $('mapread').textContent = L('sp_read', o);
+  const o = sp.info['области'].find(q => q.id === id), м = o && spFixMat(id); if (o) $('mapread').textContent = L('sp_read', м ? { ...o, 'материал': м, 'ступень': 'уверенно', 'уверенность': 1 } : o);
 });
+// Ф11 (шаг 10, смена 180): поправить анализ — щелчок по области на карте, другой материал или «это лицо». Правки уходят письму
+// в паспорте (правки_анализа, py/анализ/правки.py) и письма не запускают; новое фото и выключенная галочка их снимают.
+function spMats() { if (!sp.mats && sp.map) { try { sp.mats = JSON.parse(new TextDecoder().decode(sp.map.json))['материалы']; } catch (e) { sp.mats = null; } } return sp.mats || []; }
+function spFixMat(id) { let m = null; for (const f of sp.fix) if (f['область'] === id) m = f['вид'] === 'лицо' ? 'лицо' : f['материал']; return m; }
+function spFixShow() {
+  const box = $('spFix'); box.hidden = !sp.info || (sp.layer === 'off' && !sp.fix.length); if (box.hidden) return;
+  const o = sp.info['области'].find(q => q.id === sp.fixSel); $('spFixN').textContent = L('fix_n', sp.fix.length);
+  for (const id of ['spFixT', 'spFixMat', 'spFixFace']) $(id).hidden = !o;
+  $('spFixReset').hidden = !sp.fix.length; if (!o) return;
+  const сейчас = spFixMat(o.id) || o['материал']; $('spFixT').textContent = L('fix_area', o.id, spName(o['материал']));
+  const s = $('spFixMat'); s.innerHTML = ''; for (const m of spMats()) { const e = document.createElement('option'); e.value = m; e.textContent = spName(m); e.selected = m === сейчас; s.appendChild(e); }
+}
+function spFixAdd(f) { sp.fix = sp.fix.filter(q => q['область'] !== f['область']); const o = sp.info['области'].find(q => q.id === f['область']); if (f['вид'] === 'лицо' || f['материал'] !== o['материал']) sp.fix.push(f); spFixShow(); spChanged(); }
+$('mapwrap').addEventListener('click', (e) => {
+  if (!sp.ids || !sp.info || st.busy) return; const [x, y] = spAt(e);
+  sp.fixSel = sp.ids.a[Math.min(sp.ids.h - 1, Math.floor(y * sp.ids.h)) * sp.ids.w + Math.min(sp.ids.w - 1, Math.floor(x * sp.ids.w))]; spFixShow();
+});
+$('spFixMat').addEventListener('change', () => spFixAdd({ 'вид': 'материал', 'область': sp.fixSel, 'материал': $('spFixMat').value }));
+$('spFixFace').addEventListener('click', () => spFixAdd({ 'вид': 'лицо', 'область': sp.fixSel }));
+$('spFixReset').addEventListener('click', () => { sp.fix = []; spFixShow(); spChanged(); });
 $('mapwrap').addEventListener('mouseleave', () => { $('mapread').textContent = ''; });
 $('spSave').addEventListener('click', () => {
   if (!sp.map) return;
@@ -173,7 +193,7 @@ async function spSuggest() {
   sp.suggest = true; spWorker().postMessage({ cmd: 'suggest', imageId: id, budget: spBudget(), image: img, fallback: fb, map }, [img, fb, map.npz, map.json]);
 }
 // смена 144: место «оставить грунт» — где грунт годится, до письма
-function spPassportGround() { const уч = (участкиПисьму() || []).filter(q => q['приём'] !== 'край' && q['приём'] !== 'фактура' && q['приём'] !== 'ход').map(q => q['приём'] === 'грунт' ? { ...q, 'значение': 1 } : q); return JSON.stringify({ 'рецепт': sp.recipe, 'ручки': sp.knobs, 'участки': уч }); }
+function spPassportGround() { const уч = (участкиПисьму() || []).filter(q => q['приём'] !== 'край' && q['приём'] !== 'фактура' && q['приём'] !== 'ход').map(q => q['приём'] === 'грунт' ? { ...q, 'значение': 1 } : q); return JSON.stringify({ 'рецепт': sp.recipe, 'ручки': sp.knobs, 'участки': уч, ...(sp.fix.length ? { 'правки_анализа': sp.fix } : {}) }); }
 function spGround(key) {
   if (!spSmart() || st.busy || !sp.recipe || st.sentImageTo !== st.worker) return false;
   const m = { cmd: 'ground', imageId: st.imageId, mapId: sp.mapId, key, budget: spBudget(), passport: spPassportGround() };
@@ -185,7 +205,7 @@ function spSuggested(m) { sp.suggest = false; sp.suggestT = m.T; if (m.imageId =
 function spNewImage() { новоеФото(); участкиФото($('src').src); spDecision(null); if (sp.on) { spKill(); sp.state = 'off'; sp.forImage = -1; sp.info = null; sp.layers = {}; spShow('off'); spMapVis(false); spStart(); } }
 // перед письмом поток анализа отпускается: память сетей и его Python свободны, слои и карта остаются у страницы
 function spBeforePaint() { участкиПоказать(false); for (const s of st.stages) if (s.url) URL.revokeObjectURL(s.url); $('spStages').hidden = true; if (sp.worker) { spKill(); sp.job++; if (sp.state === 'loading') { sp.state = 'off'; sp.forImage = -1; spNote('sp_paused'); } } spShow('off'); spMapVis(false); }      // слои на время письма убраны
-function spAfterPaint() { участкиОбновить(); if (sp.on && sp.state !== 'ready') spStart(); if (sp.on && sp.state === 'ready') spMapVis(true); }
+function spAfterPaint() { участкиОбновить(); spFixShow(); if (sp.on && sp.state !== 'ready') spStart(); if (sp.on && sp.state === 'ready') spMapVis(true); }
 function spReset() { новоеФото(); spBox.checked = false; spOff(); spBox.disabled = false; spNote(null); }
 function spLang() { участкиЯзык(); opLang(); if (sp.recipe) { spCards(); spKnobs(); spStops(); spChips(); } if (!$('spStages').hidden) spStages(!!st.stopPng); if (sp.note) spNote(...sp.note); if (sp.state === 'ready') spPanel(); spCheck(); }
 // замечание приёмки шага 3а (выход мазков за рамку) — строкой под «Картами анализа», не тревогой у кнопки (разбор 54, Н12)
@@ -304,7 +324,7 @@ function spDecision(i) { участкиИтог(i);
 function spKnobMark(c) { c.classList.toggle('moved', spKnobVal(c.dataset.where, c.dataset.knob) !== spStyleKnob(c.dataset.where, c.dataset.knob)); spRecipeNote(); }
 function spRecipeNote() { if (sp.recipe) $('spRecipeName').textContent = L('sp_recipe', sp.style === 'свой' ? (sp.recipe['имя'] || L('spOwn')) : spName(sp.style), spMoved()); }
 // что уходит письму: рецепт стиля и положения ручек (Python: паспорт.числа → рецепт.развернуть)
-function spPassport() { const уч = участкиПисьму(); return sp.recipe ? JSON.stringify({ 'рецепт': sp.recipe, 'ручки': sp.knobs, ...(уч ? { 'участки': уч } : {}) }) : ($('spManner').value || 'собранный'); }
+function spPassport() { const уч = участкиПисьму(); return sp.recipe ? JSON.stringify({ 'рецепт': sp.recipe, 'ручки': sp.knobs, ...(уч ? { 'участки': уч } : {}), ...(sp.fix.length ? { 'правки_анализа': sp.fix } : {}) }) : ($('spManner').value || 'собранный'); }
 $('spExpTab').addEventListener('click', () => { document.body.classList.add('exp-open'); $('spExpBody').hidden = false; $('spExpTab').setAttribute('aria-expanded', 'true'); });
 $('spExpClose').addEventListener('click', () => { document.body.classList.remove('exp-open'); $('spExpBody').hidden = true; $('spExpTab').setAttribute('aria-expanded', 'false'); });
 $('spReset').addEventListener('click', () => { if (!sp.recipe) return; sp.knobs = JSON.parse(JSON.stringify(sp.recipe['ручки'] || {})); spKnobs(); spChanged(); });
