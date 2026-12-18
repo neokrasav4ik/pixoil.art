@@ -331,3 +331,4 @@ body:not(.has-image) .thumbs { display: none; }
 .areah .arean { flex: 1; } .areah .areax { color: var(--ink2); font-size: 16px; line-height: 1; } .areah button:hover { color: var(--copper-hi); }
 .area .chips { margin: 8px 0 4px; } .area .small { margin: 4px 0; }
 .spfix select { font-size: 13px; margin: 0 4px; } body.map-on #mapwrap { cursor: pointer; }
+#spFixCv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } body.fix-brush #mapwrap { cursor: crosshair; touch-action: none; } #spFixR { width: 80px; vertical-align: middle; }

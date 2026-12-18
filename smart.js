@@ -132,23 +132,61 @@ $('mapwrap').addEventListener('mousemove', (e) => {
 // Ф11 (шаг 10, смена 180): поправить анализ — щелчок по области на карте, другой материал или «это лицо». Правки уходят письму
 // в паспорте (правки_анализа, py/анализ/правки.py) и письма не запускают; новое фото и выключенная галочка их снимают.
 function spMats() { if (!sp.mats && sp.map) { try { sp.mats = JSON.parse(new TextDecoder().decode(sp.map.json))['материалы']; } catch (e) { sp.mats = null; } } return sp.mats || []; }
-function spFixMat(id) { let m = null; for (const f of sp.fix) if (f['область'] === id) m = f['вид'] === 'лицо' ? 'лицо' : f['материал']; return m; }
+function spFixMat(id) { let m = null; for (const f of sp.fix) if (f['область'] === id && f['вид'] !== 'граница') m = f['вид'] === 'лицо' ? 'лицо' : f['материал']; return m; }
 function spFixShow() {
-  const box = $('spFix'); box.hidden = !sp.info || (sp.layer === 'off' && !sp.fix.length); if (box.hidden) return;
+  const box = $('spFix'); box.hidden = !sp.info || (sp.layer === 'off' && !sp.fix.length); if (box.hidden) { document.body.classList.remove('fix-brush'); return; }
   const o = sp.info['области'].find(q => q.id === sp.fixSel); $('spFixN').textContent = L('fix_n', sp.fix.length);
-  for (const id of ['spFixT', 'spFixMat', 'spFixFace']) $(id).hidden = !o;
+  for (const id of ['spFixT', 'spFixMat', 'spFixFace', 'spFixB']) $(id).hidden = !o;
+  spFixDraw(); document.body.classList.toggle('fix-brush', !!o && $('spFixTool').value !== 'нет');
   $('spFixReset').hidden = !sp.fix.length; if (!o) return;
   const сейчас = spFixMat(o.id) || o['материал']; $('spFixT').textContent = L('fix_area', o.id, spName(o['материал']));
   const s = $('spFixMat'); s.innerHTML = ''; for (const m of spMats()) { const e = document.createElement('option'); e.value = m; e.textContent = spName(m); e.selected = m === сейчас; s.appendChild(e); }
 }
-function spFixAdd(f) { sp.fix = sp.fix.filter(q => q['область'] !== f['область']); const o = sp.info['области'].find(q => q.id === f['область']); if (f['вид'] === 'лицо' || f['материал'] !== o['материал']) sp.fix.push(f); spFixShow(); spChanged(); }
+function spFixAdd(f) { sp.fix = sp.fix.filter(q => q['область'] !== f['область'] || q['вид'] === 'граница'); const o = sp.info['области'].find(q => q.id === f['область']); if (f['вид'] === 'лицо' || f['материал'] !== o['материал']) sp.fix.push(f); spFixShow(); spChanged(); }
+// Ф11, граница (смена 181): кисть по карте — отмеченные клетки переходят к выбранной области (её материал, уверенность, крупная).
+// Маска — в сетке областей страницы (sp.ids), письму — сериями, как участки Ф12 (py/анализ/правки.py, «граница»).
+function spRuns(a) { const r = []; let v = 0, n = 0; for (const x of a) { if (x === v) n++; else { r.push(n); v = x; n = 1; } } r.push(n); return r; }
+function spUnruns(ряд, n) { const a = new Uint8Array(n); let i = 0, v = 0; for (const k of ряд) { if (v) a.fill(1, i, i + k); i += k; v ^= 1; } return a; }
+function spFixOut() { return sp.fix.map(({ _a, ...q }) => q); }
+function spBorder(id) { return sp.fix.find(q => q['вид'] === 'граница' && q['область'] === id); }
+function spFixDraw() {
+  const c = $('spFixCv'), ids = sp.ids; if (!ids) return; if (c.width !== ids.w || c.height !== ids.h) { c.width = ids.w; c.height = ids.h; }
+  const g = c.getContext('2d'), d = g.createImageData(ids.w, ids.h), p = d.data, w = ids.w;
+  const рис = (a, тут) => { for (let i = 0; i < a.length; i++) if (a[i]) { const край = i % w === 0 || i % w === w - 1 || i < w || i >= a.length - w || !a[i - 1] || !a[i + 1] || !a[i - w] || !a[i + w]; p[4 * i] = p[4 * i + 1] = p[4 * i + 2] = край ? 255 : 250; p[4 * i + 3] = край ? 255 : тут ? 120 : 70; } };
+  for (const f of sp.fix) if (f['вид'] === 'граница') рис(f._a || (f._a = spUnruns(f['ряд'], w * ids.h)), f['область'] === sp.fixSel);
+  if (sp.fixSel) { const a = sp.ids.a; for (let i = 0; i < a.length; i++) if (a[i] === sp.fixSel && !p[4 * i + 3] && (a[i - 1] !== sp.fixSel || a[i + 1] !== sp.fixSel || a[i - w] !== sp.fixSel || a[i + w] !== sp.fixSel)) { p[4 * i] = 255; p[4 * i + 1] = 214; p[4 * i + 2] = 0; p[4 * i + 3] = 255; } }
+  g.putImageData(d, 0, 0);
+}
+function spBrushAt(e, f) {
+  const ids = sp.ids, [x, y] = spAt(e), X = x * ids.w, Y = y * ids.h, r = Math.max(1, +$('spFixR').value / 200 * Math.max(ids.w, ids.h)), v = $('spFixTool').value === 'ластик' ? 0 : 1;
+  const A = sp.brushLast || [X, Y], n = Math.max(1, Math.ceil(Math.hypot(X - A[0], Y - A[1]) / (r / 2)));
+  for (let k = 0; k <= n; k++) { const cx = A[0] + (X - A[0]) * k / n, cy = A[1] + (Y - A[1]) * k / n;
+    for (let j = Math.max(0, Math.floor(cy - r)); j <= Math.min(ids.h - 1, Math.ceil(cy + r)); j++) { const s = r * r - (j + 0.5 - cy) ** 2; if (s <= 0) continue; const dd = Math.sqrt(s), a = Math.max(0, Math.round(cx - dd)), b = Math.min(ids.w, Math.round(cx + dd)); if (b > a) f._a.fill(v, j * ids.w + a, j * ids.w + b); } }
+  sp.brushLast = [X, Y]; spFixDraw();
+}
+$('mapwrap').addEventListener('pointerdown', (e) => {
+  if (!sp.ids || !sp.info || st.busy || !sp.fixSel || $('spFixTool').value === 'нет') return;
+  let f = spBorder(sp.fixSel); if (!f) { f = { 'вид': 'граница', 'область': sp.fixSel, w: sp.ids.w, h: sp.ids.h, 'ряд': [] }; f._a = new Uint8Array(sp.ids.w * sp.ids.h); sp.fix.push(f); }
+  else if (!f._a) f._a = spUnruns(f['ряд'], sp.ids.w * sp.ids.h);
+  sp.brushing = f; sp.brushLast = null; $('mapwrap').setPointerCapture(e.pointerId); e.preventDefault(); spBrushAt(e, f);
+});
+$('mapwrap').addEventListener('pointermove', (e) => { if (sp.brushing) spBrushAt(e, sp.brushing); });
+function spBrushEnd() {
+  const f = sp.brushing; if (!f) return; sp.brushing = null; sp.brushLast = null; sp.brushed = true;
+  const a = f._a; for (let i = 0; i < a.length; i++) if (a[i] && sp.ids.a[i] === f['область']) a[i] = 0;          // свои клетки области — не правка
+  if (!a.some(v => v)) sp.fix = sp.fix.filter(q => q !== f); else f['ряд'] = spRuns(a);
+  spFixShow(); spChanged();
+}
+$('mapwrap').addEventListener('pointerup', spBrushEnd); $('mapwrap').addEventListener('pointercancel', spBrushEnd);
 $('mapwrap').addEventListener('click', (e) => {
+  if (sp.brushed) { sp.brushed = false; return; }
   if (!sp.ids || !sp.info || st.busy) return; const [x, y] = spAt(e);
   sp.fixSel = sp.ids.a[Math.min(sp.ids.h - 1, Math.floor(y * sp.ids.h)) * sp.ids.w + Math.min(sp.ids.w - 1, Math.floor(x * sp.ids.w))]; spFixShow();
 });
 $('spFixMat').addEventListener('change', () => spFixAdd({ 'вид': 'материал', 'область': sp.fixSel, 'материал': $('spFixMat').value }));
 $('spFixFace').addEventListener('click', () => spFixAdd({ 'вид': 'лицо', 'область': sp.fixSel }));
 $('spFixReset').addEventListener('click', () => { sp.fix = []; spFixShow(); spChanged(); });
+$('spFixTool').addEventListener('change', spFixShow);
 $('mapwrap').addEventListener('mouseleave', () => { $('mapread').textContent = ''; });
 $('spSave').addEventListener('click', () => {
   if (!sp.map) return;
@@ -193,7 +231,7 @@ async function spSuggest() {
   sp.suggest = true; spWorker().postMessage({ cmd: 'suggest', imageId: id, budget: spBudget(), image: img, fallback: fb, map }, [img, fb, map.npz, map.json]);
 }
 // смена 144: место «оставить грунт» — где грунт годится, до письма
-function spPassportGround() { const уч = (участкиПисьму() || []).filter(q => q['приём'] !== 'край' && q['приём'] !== 'фактура' && q['приём'] !== 'ход').map(q => q['приём'] === 'грунт' ? { ...q, 'значение': 1 } : q); return JSON.stringify({ 'рецепт': sp.recipe, 'ручки': sp.knobs, 'участки': уч, ...(sp.fix.length ? { 'правки_анализа': sp.fix } : {}) }); }
+function spPassportGround() { const уч = (участкиПисьму() || []).filter(q => q['приём'] !== 'край' && q['приём'] !== 'фактура' && q['приём'] !== 'ход').map(q => q['приём'] === 'грунт' ? { ...q, 'значение': 1 } : q); return JSON.stringify({ 'рецепт': sp.recipe, 'ручки': sp.knobs, 'участки': уч, ...(sp.fix.length ? { 'правки_анализа': spFixOut() } : {}) }); }
 function spGround(key) {
   if (!spSmart() || st.busy || !sp.recipe || st.sentImageTo !== st.worker) return false;
   const m = { cmd: 'ground', imageId: st.imageId, mapId: sp.mapId, key, budget: spBudget(), passport: spPassportGround() };
@@ -324,7 +362,7 @@ function spDecision(i) { участкиИтог(i);
 function spKnobMark(c) { c.classList.toggle('moved', spKnobVal(c.dataset.where, c.dataset.knob) !== spStyleKnob(c.dataset.where, c.dataset.knob)); spRecipeNote(); }
 function spRecipeNote() { if (sp.recipe) $('spRecipeName').textContent = L('sp_recipe', sp.style === 'свой' ? (sp.recipe['имя'] || L('spOwn')) : spName(sp.style), spMoved()); }
 // что уходит письму: рецепт стиля и положения ручек (Python: паспорт.числа → рецепт.развернуть)
-function spPassport() { const уч = участкиПисьму(); return sp.recipe ? JSON.stringify({ 'рецепт': sp.recipe, 'ручки': sp.knobs, ...(уч ? { 'участки': уч } : {}), ...(sp.fix.length ? { 'правки_анализа': sp.fix } : {}) }) : ($('spManner').value || 'собранный'); }
+function spPassport() { const уч = участкиПисьму(); return sp.recipe ? JSON.stringify({ 'рецепт': sp.recipe, 'ручки': sp.knobs, ...(уч ? { 'участки': уч } : {}), ...(sp.fix.length ? { 'правки_анализа': spFixOut() } : {}) }) : ($('spManner').value || 'собранный'); }
 $('spExpTab').addEventListener('click', () => { document.body.classList.add('exp-open'); $('spExpBody').hidden = false; $('spExpTab').setAttribute('aria-expanded', 'true'); });
 $('spExpClose').addEventListener('click', () => { document.body.classList.remove('exp-open'); $('spExpBody').hidden = true; $('spExpTab').setAttribute('aria-expanded', 'false'); });
 $('spReset').addEventListener('click', () => { if (!sp.recipe) return; sp.knobs = JSON.parse(JSON.stringify(sp.recipe['ручки'] || {})); spKnobs(); spChanged(); });
