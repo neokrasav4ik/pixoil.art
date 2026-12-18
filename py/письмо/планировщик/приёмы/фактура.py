@@ -81,6 +81,11 @@ def места(я, ч):
         т = np.zeros(int(max(int(обл.max()), max(сл))) + 1, np.float32); т[list(сл)] = list(сл.values()); S = т[обл]
         if лм is not None: S = np.where(лм, 0.0, S)
         if я.ф6 is not None: S = np.where(я.ф6[::q, ::q], 0.0, S)
+        S0 = None
+        if р.get('уверенность') and (ч.get('листва') or {}).get('кистей') and р.get('мат', мат).split('_')[0] in ч['листва']['материалы']:          # справочник 181: своя уверенность материала — только массе (`_по_месту`)
+            т0 = np.zeros_like(т); с0 = {i: _сила(dict(ч, сила=г['сила']), float(о.get('уверенность') or 0.0)) * float(р.get('сила', 1.0)) for i in сл for о in [я.единицы['области'][i]]}; т0[list(с0)] = list(с0.values()); S0 = т0[обл]
+            if лм is not None: S0 = np.where(лм, 0.0, S0)
+            if я.ф6 is not None: S0 = np.where(я.ф6[::q, ::q], 0.0, S0)
         мт, чис = ndi.label(S > 0)
         for k, (sy, sx) in enumerate(ndi.find_objects(мт), 1):
             М = мт[sy, sx] == k; пл = float(М.sum()) * q * q
@@ -90,7 +95,34 @@ def места(я, ч):
             п = int(math.ceil(float(ч['поле_px']) / q)); y0, x0, y1, x1 = max(0, sy.start - п), max(0, sx.start - п), min(обл.shape[0], sy.stop + п), min(обл.shape[1], sx.stop + п)
             Мп = np.zeros((y1 - y0, x1 - x0), bool); Мп[sy.start - y0:sy.stop - y0, sx.start - x0:sx.stop - x0] = М
             ответ.append(dict(мат=мат, р=р, окно=(y0, x0, y1, x1), М=Мп, шире=float(г['шире']), гр='люди' if р.get('группа', 'люди') == 'люди' else f"{р['группа']} {р.get('мат', мат)}", сила=float(S[sy, sx][М].mean()), площадь=пл, толщина=толщина))
-    я._фактур_кэш = ответ; return ответ
+            if S0 is not None:
+                for кл, A in (('S0', S0), ('S1', S)): В = np.zeros(Мп.shape, np.float32); В[sy.start - y0:sy.stop - y0, sx.start - x0:sx.stop - x0] = np.where(М, A[sy, sx], 0.0); ответ[-1][кл] = В
+    ответ = _по_месту(я, ч, ответ); я._фактур_кэш = ответ; return ответ
+
+
+def _по_месту(я, ч, лл):
+    """листва массами — от формы места, а не от вида картины (справочник 181, №194): сколько общих кистей помещается в кусок листвы
+    (площадь / кисть²). В большом куске (крона, луг) натура — пятью тонами, широкий первый уровень и края с деталями обходят его; в
+    мелком (деревья за портретом, куст у дома) широкая кисть и пять тонов дают пятна крупнее места — там прежнее письмо (`мелко` у
+    первого уровня). Между `кистей` [от, до] — плавно, по логарифму; `массой` места: 0 — прежнее, 1 — массами."""
+    р = ч.get('листва') or {}; гр = р.get('кистей')
+    if not гр: return лл
+    общ2 = _кисть_общая(я) ** 2; a, b = math.log(float(гр[0])), math.log(float(гр[1]))
+    for л in лл:
+        if л['р'].get('мат', л['мат']).split('_')[0] not in р['материалы']: continue
+        t = float(np.clip((math.log(max(1.0, л['площадь'] / общ2)) - a) / (b - a), 0.0, 1.0)); к = t * t * (3.0 - 2.0 * t); л['массой'] = к
+        if 'S0' in л:          # уверенность материала (0,8) — массе: в мелком куске сила места — от уверенности анализа, как прежде
+            S0, S1 = л.pop('S0'), л.pop('S1'); л['Sк'] = S0 + к * (S1 - S0); л['сила'] = float(л['Sк'][л['М']].mean())
+        ур = л['р']['уровни'][0]; м = ур.get('мелко')
+        if к >= 1.0 or not м: continue
+        с = dict(ур)
+        for k_, v in м.items():
+            u = ур.get(k_)
+            if isinstance(v, (int, float)) and isinstance(u, (int, float)): с[k_] = v + к * (u - v)
+            elif isinstance(v, list) and isinstance(u, list) and len(v) == len(u) and all(isinstance(x, (int, float)) for x in v + u): с[k_] = [x + к * (y - x) for x, y in zip(v, u)]
+            else: с[k_] = u if к >= 0.5 else v
+        л['р'] = dict(л['р'], уровни=[с] + list(л['р']['уровни'][1:]))
+    return [л for л in лл if л['сила'] > 1e-3]
 
 
 def отдано(я, ст, группа=None):
@@ -99,7 +131,7 @@ def отдано(я, ст, группа=None):
     h, w = -(-я.H // q), -(-я.W // q); rng = np.random.default_rng([я.сид0, 8155]); шум = np.kron(rng.random((-(-h // ш), -(-w // ш))), np.ones((ш, ш)))[:h, :w]
     for л in места(я, ч):
         if not _уровни(я, л, ч) or (группа and л['гр'] != группа): continue
-        y0, x0, y1, x1 = л['окно']; к = л['М'] & (шум[y0:y1, x0:x1] < л['сила'] * float(л['р'].get('отдать', 1.0)))
+        y0, x0, y1, x1 = л['окно']; к = л['М'] & (шум[y0:y1, x0:x1] < (л['Sк'] if 'Sк' in л else л['сила']) * float(л['р'].get('отдать', 1.0)))
         м[y0 * q:y1 * q, x0 * q:x1 * q] |= np.kron(к, np.ones((q, q), bool))[:min(я.H, y1 * q) - y0 * q, :min(я.W, x1 * q) - x0 * q]
     return м
 
@@ -114,11 +146,12 @@ def листва(я, ч):
     b0, b1 = [float(v) for v in р['бюджет']]; к = float(np.clip(math.log(b1 / max(1.0, я.бюджет)) / math.log(b1 / b0), 0.0, 1.0)); я._листва = None
     if к <= 0 or этюд(я, ч): return None
     м = np.zeros((я.H, я.W), bool); общ = _кисть_общая(я); ш = max(4, int(round(общ / q))); h, w = -(-я.H // q), -(-я.W // q); шум = np.kron(np.random.default_rng([я.сид0, 8179]).random((-(-h // ш), -(-w // ш))), np.ones((ш, ш)))[:h, :w]; М = np.zeros((h, w), bool)
+    Мк = np.zeros((h, w), np.float32)          # справочник 181: доля обхода у места — его «массой» (мелкий кусок листвы края и детали не обходят)
     for л in места(я, ч):
-        if л['р'].get('мат', л['мат']) in р['материалы']: y0, x0, y1, x1 = л['окно']; М[y0:y1, x0:x1] |= л['М']
+        if л['р'].get('мат', л['мат']) in р['материалы']: y0, x0, y1, x1 = л['окно']; М[y0:y1, x0:x1] |= л['М']; Мк[y0:y1, x0:x1] = np.maximum(Мк[y0:y1, x0:x1], л['М'] * float(л.get('массой', 1.0)))
     if not М.any(): return None
     с = float(р.get('силуэт', 0.0)) * общ / q; М = (ndi.distance_transform_edt(np.pad(М, 1, mode='edge'))[1:-1, 1:-1] > с) if с > 0 else М
-    я._листва = np.kron(М & (шум < к), np.ones((q, q), bool))[:я.H, :я.W]; return я._листва
+    я._листва = np.kron(М & (шум < к * Мк), np.ones((q, q), bool))[:я.H, :я.W]; return я._листва
 
 
 def нутро_широких(я, ч):
@@ -230,7 +263,7 @@ def _тона(я, л, T):
     число масс, окно — щур в долях кисти, рядом — на сколько кистей вокруг берётся цвет массы, бюджет [здесь — вполне, здесь — нет]."""
     р = л['р'].get('тона')
     if not р: return T
-    b0, b1 = [float(v) for v in р['бюджет']]; к = float(np.clip(math.log(b1 / max(1.0, я.бюджет)) / math.log(b1 / b0), 0.0, 1.0)); М = л['М']; n = int(р['число'])
+    b0, b1 = [float(v) for v in р['бюджет']]; к = float(np.clip(math.log(b1 / max(1.0, я.бюджет)) / math.log(b1 / b0), 0.0, 1.0)) * float(л.get('массой', 1.0)); М = л['М']; n = int(р['число'])          # справочник 181: мелкий кусок листвы — без тонов
     if к <= 0 or int(М.sum()) < 50 * n: return T
     w = _W(я, dict(л, шире=1.0), л['р']['уровни'][0]) / q; S = _гл(T, М, 1.0); X = S[М]; X = X[:: max(1, len(X) // 20000)]
     Ц = X[np.argsort(X[:, 0])][((np.arange(n) + 0.5) / n * len(X)).astype(int)].astype(np.float64)
